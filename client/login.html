@@ -3,16 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Login | BlogApp</title>
+  <title>Login - BlogApp</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <nav id="navbar" class="navbar"></nav>
+  <header class="navbar">
+    <a href="index.html" class="brand">BlogApp</a>
+    <nav id="navLinks"></nav>
+  </header>
 
   <main class="container">
-    <div class="card">
+    <section class="card auth-card">
       <h1>Login</h1>
-      <p class="meta">Sign in to access your dashboard and publish posts.</p>
+      <p class="subtitle">Sign in to access your dashboard and publish posts.</p>
 
       <form id="loginForm">
         <div class="form-group">
@@ -26,52 +29,60 @@
         </div>
 
         <button class="btn" type="submit">Login</button>
-        <p style="margin-top: 0.85rem;">
-  <a href="forgot-password.html">Forgot password?</a>
-</p>
         <p id="feedback" class="feedback"></p>
       </form>
 
-      <p style="margin-top: 1rem;">
+      <p class="auth-footer">
+        <a href="forgot-password.html">Forgot password?</a>
+      </p>
+      <p class="auth-footer">
         New here? <a href="register.html">Create an account</a>
       </p>
-    </div>
+    </section>
   </main>
 
   <script src="app.js"></script>
   <script>
-    const loginForm = document.getElementById("loginForm");
+    const form = document.getElementById("loginForm");
     const feedbackEl = document.getElementById("feedback");
 
-    loginForm.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      feedbackEl.textContent = "";
+      feedbackEl.textContent = "Signing in...";
       feedbackEl.className = "feedback";
 
-      const email = document.getElementById("email").value.trim().toLowerCase();
-      const password = document.getElementById("password").value;
+      const payload = {
+        email: document.getElementById("email").value.trim().toLowerCase(),
+        password: document.getElementById("password").value,
+      };
 
-      const users = getUsers();
-      const matchedUser = users.find((u) => u.email === email && u.password === password);
+      try {
+        const res = await fetch("http://localhost:5000/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
 
-      if (!matchedUser) {
-        feedbackEl.textContent = "Invalid email or password.";
+        if (!res.ok) {
+          feedbackEl.textContent = data.message || "Invalid email or password.";
+          feedbackEl.classList.add("error");
+          return;
+        }
+
+        if (typeof setCurrentUser === "function") {
+          setCurrentUser(data.user);
+        } else {
+          localStorage.setItem("blogapp_current_user", JSON.stringify(data.user));
+        }
+
+        feedbackEl.textContent = "Login successful! Redirecting to dashboard...";
+        feedbackEl.classList.add("success");
+        setTimeout(() => (window.location.href = "dashboard.html"), 700);
+      } catch (err) {
+        feedbackEl.textContent = "Could not connect to backend server on port 5000.";
         feedbackEl.classList.add("error");
-        return;
       }
-
-      setCurrentUser({
-        id: matchedUser.id,
-        name: matchedUser.name,
-        email: matchedUser.email
-      });
-
-      feedbackEl.textContent = "Login successful! Redirecting to dashboard...";
-      feedbackEl.classList.add("success");
-
-      setTimeout(() => {
-        window.location.href = "dashboard.html";
-      }, 700);
     });
   </script>
 </body>

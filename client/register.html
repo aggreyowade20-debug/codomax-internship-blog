@@ -3,21 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Register | BlogApp</title>
+  <title>Register - BlogApp</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <nav id="navbar" class="navbar"></nav>
+  <header class="navbar">
+    <a href="index.html" class="brand">BlogApp</a>
+    <nav id="navLinks"></nav>
+  </header>
 
   <main class="container">
-    <div class="card">
+    <section class="card auth-card">
       <h1>Register</h1>
-      <p class="meta">Create an account to manage posts on your dashboard.</p>
+      <p class="subtitle">Create an account to manage posts on your dashboard.</p>
 
       <form id="registerForm">
         <div class="form-group">
           <label for="name">Full Name</label>
-          <input id="name" type="text" required placeholder="Enter your full name" />
+          <input id="name" type="text" required placeholder="Your full name" />
         </div>
 
         <div class="form-group">
@@ -27,58 +30,56 @@
 
         <div class="form-group">
           <label for="password">Password</label>
-          <input id="password" type="password" required minlength="6" placeholder="At least 6 characters" />
+          <input id="password" type="password" required placeholder="Create a password" />
         </div>
 
         <button class="btn" type="submit">Create Account</button>
         <p id="feedback" class="feedback"></p>
       </form>
 
-      <p style="margin-top: 1rem;">
+      <p class="auth-footer">
         Already have an account? <a href="login.html">Login here</a>
       </p>
-    </div>
+    </section>
   </main>
 
   <script src="app.js"></script>
   <script>
-    const registerForm = document.getElementById("registerForm");
+    const form = document.getElementById("registerForm");
     const feedbackEl = document.getElementById("feedback");
 
-    registerForm.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      feedbackEl.textContent = "";
+      feedbackEl.textContent = "Creating account...";
       feedbackEl.className = "feedback";
 
-      const name = document.getElementById("name").value.trim();
-      const email = document.getElementById("email").value.trim().toLowerCase();
-      const password = document.getElementById("password").value;
-
-      const users = getUsers();
-      const alreadyExists = users.some((u) => u.email === email);
-
-      if (alreadyExists) {
-        feedbackEl.textContent = "An account with this email already exists.";
-        feedbackEl.classList.add("error");
-        return;
-      }
-
-      const newUser = {
-        id: String(Date.now()),
-        name,
-        email,
-        password
+      const payload = {
+        name: document.getElementById("name").value.trim(),
+        email: document.getElementById("email").value.trim().toLowerCase(),
+        password: document.getElementById("password").value,
       };
 
-      users.push(newUser);
-      saveUsers(users);
+      try {
+        const res = await fetch("http://localhost:5000/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
 
-      feedbackEl.textContent = "Registration successful! Redirecting to login...";
-      feedbackEl.classList.add("success");
+        if (!res.ok) {
+          feedbackEl.textContent = data.message || "Registration failed.";
+          feedbackEl.classList.add("error");
+          return;
+        }
 
-      setTimeout(() => {
-        window.location.href = "login.html";
-      }, 800);
+        feedbackEl.textContent = "Registration successful! Redirecting to login...";
+        feedbackEl.classList.add("success");
+        setTimeout(() => (window.location.href = "login.html"), 800);
+      } catch (err) {
+        feedbackEl.textContent = "Could not connect to backend server on port 5000.";
+        feedbackEl.classList.add("error");
+      }
     });
   </script>
 </body>

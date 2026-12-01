@@ -1,3 +1,4 @@
+const API_BASE = "http://localhost:5000/api";
 const STORAGE_KEYS = {
   users: "codomax_blog_users",
   currentUser: "codomax_current_user",

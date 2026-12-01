@@ -3,71 +3,88 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard | BlogApp</title>
+  <title>Dashboard - BlogApp</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <nav id="navbar" class="navbar"></nav>
+  <header class="navbar">
+    <a href="index.html" class="brand">BlogApp</a>
+    <nav id="navLinks"></nav>
+  </header>
 
   <main class="container">
-    <div id="dashboardContainer" class="card"></div>
+    <section class="dashboard-header card">
+      <div>
+        <h1 id="welcomeText">Welcome back</h1>
+        <p class="subtitle">Manage your published articles and create new ones.</p>
+      </div>
+      <a href="create-blog.html" class="btn">+ New Blog</a>
+    </section>
+
+    <section class="stats-grid">
+      <div class="card stat-card">
+        <span class="stat-label">Your Posts</span>
+        <strong id="myBlogsCount" class="stat-value">0</strong>
+      </div>
+      <div class="card stat-card">
+        <span class="stat-label">Total Community Posts</span>
+        <strong id="totalBlogsCount" class="stat-value">0</strong>
+      </div>
+    </section>
+
+    <h2 class="section-title">Your Published Blogs</h2>
+    <section id="userBlogs" class="blog-grid"></section>
   </main>
 
   <script src="app.js"></script>
   <script>
-    const container = document.getElementById("dashboardContainer");
-    const user = getCurrentUser();
-    const allBlogs = getBlogs();
+    const user = typeof getCurrentUser === "function"
+      ? getCurrentUser()
+      : JSON.parse(localStorage.getItem("blogapp_current_user") || "null");
 
     if (!user) {
-      container.innerHTML = `
-        <h1>Dashboard</h1>
-        <p class="meta">Please log in to view your account details and posts.</p>
-        <a class="btn" href="login.html">Go to Login</a>
-        <a class="btn btn-secondary" href="register.html" style="margin-left: 0.5rem;">Register</a>
-      `;
+      window.location.href = "login.html";
     } else {
-      const userBlogs = allBlogs.filter((b) => b.authorEmail === user.email);
-
-      container.innerHTML = `
-        <div class="page-header">
-          <div>
-            <h1>Welcome, ${user.name}</h1>
-            <p class="meta">${user.email}</p>
-          </div>
-          <a class="btn" href="create-blog.html">+ New Blog Post</a>
-        </div>
-
-        <div class="stats-grid">
-          <div class="stat-box">
-            <div class="meta">Your Posts</div>
-            <div class="stat-number">${userBlogs.length}</div>
-          </div>
-          <div class="stat-box">
-            <div class="meta">Total Platform Posts</div>
-            <div class="stat-number">${allBlogs.length}</div>
-          </div>
-        </div>
-
-        <h2>Your Published Blogs</h2>
-        ${
-          userBlogs.length
-            ? userBlogs
-                .map(
-                  (post) => `
-                  <article class="card" style="margin-top: 0.75rem; border: 1px solid #e5e7eb; box-shadow: none;">
-                    <span class="badge">${post.category}</span>
-                    <h3>${post.title}</h3>
-                    <p class="meta">${new Date(post.createdAt).toLocaleString()}</p>
-                    <p>${post.content}</p>
-                  </article>
-                `
-                )
-                .join("")
-            : `<p class="meta" style="margin-top: 0.5rem;">You haven't created any blog posts yet.</p>`
-        }
-      `;
+      document.getElementById("welcomeText").textContent = `Welcome back, ${user.name}`;
     }
+
+    async function loadDashboard() {
+      const userBlogsEl = document.getElementById("userBlogs");
+
+      try {
+        const res = await fetch("http://localhost:5000/api/blogs");
+        const data = await res.json();
+        const allBlogs = data.blogs || [];
+        const myBlogs = allBlogs.filter((b) => b.authorEmail === user.email);
+
+        document.getElementById("totalBlogsCount").textContent = allBlogs.length;
+        document.getElementById("myBlogsCount").textContent = myBlogs.length;
+
+        if (!myBlogs.length) {
+          userBlogsEl.innerHTML = `<div class="card"><p>You haven't published any blogs yet. Click <strong>+ New Blog</strong> to write one.</p></div>`;
+          return;
+        }
+
+        userBlogsEl.innerHTML = myBlogs
+          .slice()
+          .reverse()
+          .map(
+            (blog) => `
+            <article class="card">
+              <span class="badge">${blog.category || "General"}</span>
+              <h3>${blog.title}</h3>
+              <p class="meta">${new Date(blog.createdAt).toLocaleString()}</p>
+              <p>${blog.content}</p>
+            </article>
+          `
+          )
+          .join("");
+      } catch (err) {
+        userBlogsEl.innerHTML = `<div class="card"><p class="feedback error">Start the Express server on port 5000 to load your dashboard posts.</p></div>`;
+      }
+    }
+
+    if (user) loadDashboard();
   </script>
 </body>
 </html>

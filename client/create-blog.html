@@ -3,42 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Create Blog | BlogApp</title>
+  <title>Create Blog - BlogApp</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <nav id="navbar" class="navbar"></nav>
+  <header class="navbar">
+    <a href="index.html" class="brand">BlogApp</a>
+    <nav id="navLinks"></nav>
+  </header>
 
   <main class="container">
-    <div class="card">
-      <h1>Create a Blog Post</h1>
-      <p class="meta">Write and publish a new post to the blog feed.</p>
+    <section class="card">
+      <h1>Create New Blog Post</h1>
+      <p class="subtitle">Share your thoughts with the community.</p>
 
       <form id="createBlogForm">
         <div class="form-group">
           <label for="title">Blog Title</label>
-          <input id="title" type="text" required placeholder="Enter post title" />
+          <input id="title" type="text" required placeholder="Enter an engaging title" />
         </div>
 
         <div class="form-group">
           <label for="category">Category</label>
           <select id="category">
+            <option value="Technology">Technology</option>
+            <option value="Web Development">Web Development</option>
+            <option value="Career">Career</option>
             <option value="General">General</option>
-            <option value="Frontend">Frontend</option>
-            <option value="Backend">Backend</option>
-            <option value="Web Dev">Web Dev</option>
           </select>
         </div>
 
         <div class="form-group">
           <label for="content">Content</label>
-          <textarea id="content" required placeholder="Write your blog content..."></textarea>
+          <textarea id="content" rows="7" required placeholder="Write your blog content here..."></textarea>
         </div>
 
         <button class="btn" type="submit">Publish Blog</button>
         <p id="feedback" class="feedback"></p>
       </form>
-    </div>
+    </section>
   </main>
 
   <script src="app.js"></script>
@@ -46,36 +49,44 @@
     const form = document.getElementById("createBlogForm");
     const feedbackEl = document.getElementById("feedback");
 
-    form.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      feedbackEl.textContent = "";
+      feedbackEl.textContent = "Publishing...";
       feedbackEl.className = "feedback";
 
-      const title = document.getElementById("title").value.trim();
-      const category = document.getElementById("category").value;
-      const content = document.getElementById("content").value.trim();
-      const user = getCurrentUser();
+      const user = typeof getCurrentUser === "function"
+        ? getCurrentUser()
+        : JSON.parse(localStorage.getItem("blogapp_current_user") || "null");
 
-      const blogs = getBlogs();
-      const newBlog = {
-        id: String(Date.now()),
-        title,
-        category,
-        content,
+      const payload = {
+        title: document.getElementById("title").value.trim(),
+        category: document.getElementById("category").value,
+        content: document.getElementById("content").value.trim(),
         author: user ? user.name : "Guest Writer",
         authorEmail: user ? user.email : null,
-        createdAt: new Date().toISOString()
       };
 
-      blogs.push(newBlog);
-      saveBlogs(blogs);
+      try {
+        const res = await fetch("http://localhost:5000/api/blogs", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
 
-      feedbackEl.textContent = "Blog published! Redirecting to home...";
-      feedbackEl.classList.add("success");
+        if (!res.ok) {
+          feedbackEl.textContent = data.message || "Failed to publish blog.";
+          feedbackEl.classList.add("error");
+          return;
+        }
 
-      setTimeout(() => {
-        window.location.href = "index.html";
-      }, 750);
+        feedbackEl.textContent = "Blog published! Redirecting to home...";
+        feedbackEl.classList.add("success");
+        setTimeout(() => (window.location.href = "index.html"), 750);
+      } catch (err) {
+        feedbackEl.textContent = "Could not connect to backend server on port 5000.";
+        feedbackEl.classList.add("error");
+      }
     });
   </script>
 </body>
