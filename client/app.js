@@ -136,7 +136,7 @@ function renderNavbar() {
   const linkClass = (page) => (currentPage === page ? "active" : "");
 
   navbar.innerHTML = `
-    <a class="brand" href="index.html">BlogApp</a>
+    <a class="brand" href="index.html">GreyTech Digital Solutions</a>
     <div class="nav-links">
       <a class="${linkClass("index.html")}" href="index.html">Home</a>
       <a class="${linkClass("dashboard.html")}" href="dashboard.html">Dashboard</a>
