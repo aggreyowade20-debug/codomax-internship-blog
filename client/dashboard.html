@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard | BlogApp</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <nav id="navbar" class="navbar"></nav>
+
+  <main class="container">
+    <div id="dashboardContainer" class="card"></div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    const container = document.getElementById("dashboardContainer");
+    const user = getCurrentUser();
+    const allBlogs = getBlogs();
+
+    if (!user) {
+      container.innerHTML = `
+        <h1>Dashboard</h1>
+        <p class="meta">Please log in to view your account details and posts.</p>
+        <a class="btn" href="login.html">Go to Login</a>
+        <a class="btn btn-secondary" href="register.html" style="margin-left: 0.5rem;">Register</a>
+      `;
+    } else {
+      const userBlogs = allBlogs.filter((b) => b.authorEmail === user.email);
+
+      container.innerHTML = `
+        <div class="page-header">
+          <div>
+            <h1>Welcome, ${user.name}</h1>
+            <p class="meta">${user.email}</p>
+          </div>
+          <a class="btn" href="create-blog.html">+ New Blog Post</a>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="meta">Your Posts</div>
+            <div class="stat-number">${userBlogs.length}</div>
+          </div>
+          <div class="stat-box">
+            <div class="meta">Total Platform Posts</div>
+            <div class="stat-number">${allBlogs.length}</div>
+          </div>
+        </div>
+
+        <h2>Your Published Blogs</h2>
+        ${
+          userBlogs.length
+            ? userBlogs
+                .map(
+                  (post) => `
+                  <article class="card" style="margin-top: 0.75rem; border: 1px solid #e5e7eb; box-shadow: none;">
+                    <span class="badge">${post.category}</span>
+                    <h3>${post.title}</h3>
+                    <p class="meta">${new Date(post.createdAt).toLocaleString()}</p>
+                    <p>${post.content}</p>
+                  </article>
+                `
+                )
+                .join("")
+            : `<p class="meta" style="margin-top: 0.5rem;">You haven't created any blog posts yet.</p>`
+        }
+      `;
+    }
+  </script>
+</body>
+</html>

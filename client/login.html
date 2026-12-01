@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login | BlogApp</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <nav id="navbar" class="navbar"></nav>
+
+  <main class="container">
+    <div class="card">
+      <h1>Login</h1>
+      <p class="meta">Sign in to access your dashboard and publish posts.</p>
+
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="email">Email Address</label>
+          <input id="email" type="email" required placeholder="you@example.com" />
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input id="password" type="password" required placeholder="Enter your password" />
+        </div>
+
+        <button class="btn" type="submit">Login</button>
+        <p style="margin-top: 0.85rem;">
+  <a href="forgot-password.html">Forgot password?</a>
+</p>
+        <p id="feedback" class="feedback"></p>
+      </form>
+
+      <p style="margin-top: 1rem;">
+        New here? <a href="register.html">Create an account</a>
+      </p>
+    </div>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    const loginForm = document.getElementById("loginForm");
+    const feedbackEl = document.getElementById("feedback");
+
+    loginForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      feedbackEl.textContent = "";
+      feedbackEl.className = "feedback";
+
+      const email = document.getElementById("email").value.trim().toLowerCase();
+      const password = document.getElementById("password").value;
+
+      const users = getUsers();
+      const matchedUser = users.find((u) => u.email === email && u.password === password);
+
+      if (!matchedUser) {
+        feedbackEl.textContent = "Invalid email or password.";
+        feedbackEl.classList.add("error");
+        return;
+      }
+
+      setCurrentUser({
+        id: matchedUser.id,
+        name: matchedUser.name,
+        email: matchedUser.email
+      });
+
+      feedbackEl.textContent = "Login successful! Redirecting to dashboard...";
+      feedbackEl.classList.add("success");
+
+      setTimeout(() => {
+        window.location.href = "dashboard.html";
+      }, 700);
+    });
+  </script>
+</body>
+</html>

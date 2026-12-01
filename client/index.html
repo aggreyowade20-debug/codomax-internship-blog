@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Home | BlogApp</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <nav id="navbar" class="navbar"></nav>
+
+  <main class="container">
+    <div class="page-header">
+      <h1>Latest Blog Posts</h1>
+      <a class="btn" href="create-blog.html">+ Create Blog</a>
+    </div>
+    <section id="blogFeed"></section>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    const feedEl = document.getElementById("blogFeed");
+    const blogs = getBlogs();
+
+    if (!blogs.length) {
+      feedEl.innerHTML = `
+        <div class="card">
+          <p>No blogs published yet. Click <strong>Create Blog</strong> to write the first post.</p>
+        </div>
+      `;
+    } else {
+      feedEl.innerHTML = blogs
+        .slice()
+        .reverse()
+        .map(
+          (blog) => `
+          <article class="card">
+            <span class="badge">${blog.category || "General"}</span>
+            <h2>${blog.title}</h2>
+            <p class="meta">By ${blog.author || "Anonymous"} • ${new Date(blog.createdAt).toLocaleString()}</p>
+            <p>${blog.content}</p>
+          </article>
+        `
+        )
+        .join("");
+    }
+  </script>
+</body>
+</html>
