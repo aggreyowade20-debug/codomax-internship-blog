@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blog Post - BlogApp</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header id="navbar"></header>
+
+  <main class="container">
+    <a href="index.html" class="btn">&larr; Back to Feed</a>
+
+    <article id="blogDetail" class="card">
+      <p>Loading blog post...</p>
+    </article>
+  </main>
+
+  <script src="app.js"></script>
+  <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+      const container = document.getElementById("blogDetail");
+      const params = new URLSearchParams(window.location.search);
+      const blogId = params.get("id");
+
+      if (!blogId || blogId === "undefined" || blogId === "null") {
+        container.innerHTML = `
+          <p class="error-text">No valid blog post selected. Please open a post from the feed.</p>
+        `;
+        return;
+      }
+
+      try {
+        const post = await fetchBlogById(blogId);
+        const formattedDate = post.createdAt
+          ? new Date(post.createdAt).toLocaleDateString()
+          : "";
+
+        container.innerHTML = `
+          <span class="badge">${post.category || "General"}</span>
+          <h1>${post.title || "Untitled Post"}</h1>
+          <p class="meta">By ${post.author || "Guest Writer"}${formattedDate ? ` &bull; ${formattedDate}` : ""}</p>
+          <div class="blog-content">${(post.content || "")
+            .split("\n")
+            .filter(Boolean)
+            .map((para) => `<p>${para}</p>`)
+            .join("")}</div>
+        `;
+      } catch {
+        container.innerHTML = `
+          <p class="error-text">Could not load blog post from server.</p>
+        `;
+      }
+    });
+  </script>
+</body>
+</html>

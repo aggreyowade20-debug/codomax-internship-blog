@@ -20,38 +20,56 @@
   <script src="app.js"></script>
   <script>
     const feedEl = document.getElementById("blogFeed");
+    const apiBase = typeof API_BASE_URL !== "undefined" ? API_BASE_URL : API_BASE;
 
-async function loadFeed() {
-  try {
-    const res = await fetch(`${API_BASE}/blogs`);
-    const data = await res.json();
-    const blogs = data.blogs || [];
+    async function loadFeed() {
+      try {
+        const res = await fetch(`${apiBase}/blogs`);
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
 
-    if (!blogs.length) {
-      feedEl.innerHTML = `<div class="card"><p>No blogs published yet.</p></div>`;
-      return;
+        const data = await res.json();
+        const blogs = Array.isArray(data) ? data : data.blogs || [];
+        if (typeof saveBlogs === "function") {
+          saveBlogs(blogs);
+        }
+
+        if (!blogs.length) {
+          feedEl.innerHTML = `<div class="card"><p>No blogs published yet.</p></div>`;
+          return;
+        }
+
+        feedEl.innerHTML = blogs
+          .slice()
+          .reverse()
+          .map((blog) => {
+            const detailHref =
+              typeof buildBlogDetailUrl === "function"
+                ? buildBlogDetailUrl(blog)
+                : `blog.html?id=${encodeURIComponent(blog._id || blog.id || "")}`;
+
+            const formattedDate = blog.createdAt
+              ? new Date(blog.createdAt).toLocaleString()
+              : "";
+
+            return `
+              <article class="card">
+                <span class="badge">${blog.category || "General"}</span>
+                <h2><a href="${detailHref}">${blog.title || "Untitled Post"}</a></h2>
+                <p class="meta">By ${blog.author || "Anonymous"}${formattedDate ? ` &bull; ${formattedDate}` : ""}</p>
+                <p>${blog.content || ""}</p>
+                <a href="${detailHref}" class="btn" style="margin-top: 0.75rem; display: inline-block;">Read More</a>
+              </article>
+            `;
+          })
+          .join("");
+      } catch {
+        feedEl.innerHTML = `<div class="card"><p class="feedback error">Start the Express server on port 5000 to load blogs.</p></div>`;
+      }
     }
 
-    feedEl.innerHTML = blogs
-      .slice()
-      .reverse()
-      .map(
-        (blog) => `
-        <article class="card">
-          <span class="badge">${blog.category || "General"}</span>
-          <h2>${blog.title}</h2>
-          <p class="meta">By ${blog.author || "Anonymous"} • ${new Date(blog.createdAt).toLocaleString()}</p>
-          <p>${blog.content}</p>
-        </article>
-      `
-      )
-      .join("");
-  } catch {
-    feedEl.innerHTML = `<div class="card"><p class="feedback error">Start the Express server on port 5000 to load blogs.</p></div>`;
-  }
-}
-
-loadFeed();
+    loadFeed();
   </script>
 </body>
 </html>

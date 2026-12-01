@@ -71,10 +71,11 @@
           .map(
             (blog) => `
             <article class="card">
-              <span class="badge">${blog.category || "General"}</span>
-              <h3>${blog.title}</h3>
-              <p class="meta">${new Date(blog.createdAt).toLocaleString()}</p>
-              <p>${blog.content}</p>
+  <span class="badge">${blog.category || "General"}</span>
+  <h2><a href="blog.html?id=${blog._id}">${blog.title}</a></h2>
+  <p class="meta">By ${blog.author || "Anonymous"} &bull; ${new Date(blog.createdAt).toLocaleString()}</p>
+  <p>${blog.content}</p>
+  <a href="blog.html?id=${blog._id}" class="btn" style="margin-top: 0.75rem; display: inline-block;">Read More</a>
             </article>
           `
           )

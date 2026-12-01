@@ -1,134 +1,182 @@
 const express = require("express");
 const cors = require("cors");
+const mongoose = require("mongoose");
+const bcrypt = require("bcryptjs");
 require("dotenv").config();
+
+const User = require("./models/User");
+const Blog = require("./models/blog");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const MONGO_URI = process.env.MONGO_URI;
 
 app.use(cors());
 app.use(express.json());
-
-// Temporary in-memory arrays (will move to MongoDB in Module 03)
-const users = [];
-const blogs = [
-  {
-    id: "1",
-    title: "Welcome to the Backend API",
-    category: "Backend",
-    content: "This blog post is served from the Node.js + Express backend.",
-    author: "System",
-    authorEmail: null,
-    createdAt: new Date().toISOString(),
-  },
-];
 
 // Health check
 app.get("/api/health", (req, res) => {
   res.json({ status: "ok", message: "Backend server is running" });
 });
 
-// User Registration API
-app.post("/api/auth/register", (req, res) => {
-  const { name, email, password } = req.body;
+// Register API
+app.post("/api/auth/register", async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
 
-  if (!name || !email || !password) {
-    return res.status(400).json({ message: "Name, email, and password are required." });
+    if (!name || !email || !password) {
+      return res.status(400).json({ message: "Name, email, and password are required." });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const existingUser = await User.findOne({ email: normalizedEmail });
+
+    if (existingUser) {
+      return res.status(409).json({ message: "An account with this email already exists." });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const newUser = await User.create({
+      name: name.trim(),
+      email: normalizedEmail,
+      password: hashedPassword,
+    });
+
+    return res.status(201).json({
+      message: "Registration successful.",
+      user: { id: newUser._id, name: newUser.name, email: newUser.email },
+    });
+  } catch (err) {
+    console.error("Register error:", err.message);
+    return res.status(500).json({ message: "Server error during registration." });
   }
-
-  const normalizedEmail = email.trim().toLowerCase();
-  const exists = users.some((u) => u.email === normalizedEmail);
-
-  if (exists) {
-    return res.status(409).json({ message: "An account with this email already exists." });
-  }
-
-  const newUser = {
-    id: String(Date.now()),
-    name: name.trim(),
-    email: normalizedEmail,
-    password,
-  };
-
-  users.push(newUser);
-
-  return res.status(201).json({
-    message: "Registration successful.",
-    user: { id: newUser.id, name: newUser.name, email: newUser.email },
-  });
 });
 
-// User Login API
-app.post("/api/auth/login", (req, res) => {
-  const { email, password } = req.body;
+// Login API
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const { email, password } = req.body;
 
-  if (!email || !password) {
-    return res.status(400).json({ message: "Email and password are required." });
+    if (!email || !password) {
+      return res.status(400).json({ message: "Email and password are required." });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
+
+    if (!user) {
+      return res.status(401).json({ message: "Invalid email or password." });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(401).json({ message: "Invalid email or password." });
+    }
+
+    return res.json({
+      message: "Login successful.",
+      user: { id: user._id, name: user.name, email: user.email },
+    });
+  } catch (err) {
+    console.error("Login error:", err.message);
+    return res.status(500).json({ message: "Server error during login." });
   }
-
-  const normalizedEmail = email.trim().toLowerCase();
-  const user = users.find((u) => u.email === normalizedEmail && u.password === password);
-
-  if (!user) {
-    return res.status(401).json({ message: "Invalid email or password." });
-  }
-
-  return res.json({
-    message: "Login successful.",
-    user: { id: user.id, name: user.name, email: user.email },
-  });
 });
 
 // Forgot Password API
-app.post("/api/auth/forgot-password", (req, res) => {
-  const { email, newPassword } = req.body;
+app.post("/api/auth/forgot-password", async (req, res) => {
+  try {
+    const { email, newPassword } = req.body;
 
-  if (!email || !newPassword) {
-    return res.status(400).json({ message: "Email and new password are required." });
+    if (!email || !newPassword) {
+      return res.status(400).json({ message: "Email and new password are required." });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
+
+    if (!user) {
+      return res.status(404).json({ message: "No account found with that email address." });
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    await user.save();
+
+    return res.json({ message: "Password updated successfully." });
+  } catch (err) {
+    console.error("Forgot password error:", err.message);
+    return res.status(500).json({ message: "Server error updating password." });
   }
-
-  const normalizedEmail = email.trim().toLowerCase();
-  const userIndex = users.findIndex((u) => u.email === normalizedEmail);
-
-  if (userIndex === -1) {
-    return res.status(404).json({ message: "No account found with that email address." });
-  }
-
-  users[userIndex].password = newPassword;
-
-  return res.json({ message: "Password updated successfully." });
 });
 
 // Get All Blogs API
-app.get("/api/blogs", (req, res) => {
-  return res.json({ blogs });
+app.get("/api/blogs", async (req, res) => {
+  try {
+    const blogs = await Blog.find().sort({ createdAt: 1 });
+    return res.json({ blogs });
+  } catch (err) {
+    console.error("Get blogs error:", err.message);
+    return res.status(500).json({ message: "Failed to load blogs." });
+  }
+});
+
+// Get Single Blog by ID API
+app.get("/api/blogs/:id", async (req, res) => {
+  try {
+    const blog = await Blog.findById(req.params.id);
+    if (!blog) {
+      return res.status(404).json({ message: "Blog post not found." });
+    }
+    return res.json({ blog });
+  } catch (err) {
+    return res.status(400).json({ message: "Invalid blog ID." });
+  }
 });
 
 // Create Blog API
-app.post("/api/blogs", (req, res) => {
-  const { title, category, content, author, authorEmail } = req.body;
+app.post("/api/blogs", async (req, res) => {
+  try {
+    const { title, category, content, author, authorEmail } = req.body;
 
-  if (!title || !content) {
-    return res.status(400).json({ message: "Title and content are required." });
+    if (!title || !content) {
+      return res.status(400).json({ message: "Title and content are required." });
+    }
+
+    const newBlog = await Blog.create({
+      title: title.trim(),
+      category: category || "General",
+      content: content.trim(),
+      author: author || "Guest Writer",
+      authorEmail: authorEmail ? authorEmail.trim().toLowerCase() : null,
+    });
+
+    return res.status(201).json({
+      message: "Blog created successfully.",
+      blog: newBlog,
+    });
+  } catch (err) {
+    console.error("Create blog error:", err.message);
+    return res.status(500).json({ message: "Failed to create blog." });
+  }
+});
+
+async function startServer() {
+  if (!MONGO_URI) {
+    console.error("Missing MONGO_URI in server/.env");
+    process.exit(1);
   }
 
-  const newBlog = {
-    id: String(Date.now()),
-    title: title.trim(),
-    category: category || "General",
-    content: content.trim(),
-    author: author || "Guest Writer",
-    authorEmail: authorEmail || null,
-    createdAt: new Date().toISOString(),
-  };
+  try {
+    await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 10000 });
+    console.log("Connected to MongoDB");
+    app.listen(PORT, () => {
+      console.log(`Server running on http://localhost:${PORT}`);
+    });
+  } catch (err) {
+    console.error("MongoDB connection failed:", err);
+    process.exit(1);
+  }
+}
 
-  blogs.push(newBlog);
-
-  return res.status(201).json({
-    message: "Blog created successfully.",
-    blog: newBlog,
-  });
-});
-
-app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-});
+startServer();
