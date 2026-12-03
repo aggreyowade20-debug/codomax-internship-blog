@@ -389,4 +389,12 @@ async function startServer() {
   }
 }
 
-startServer();
+if (require.main === module) {
+  startServer();
+} else if (MONGO_URI && mongoose.connection.readyState === 0) {
+  mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 10000 }).catch((err) => {
+    console.error("MongoDB serverless connection error:", err);
+  });
+}
+
+module.exports = app;
