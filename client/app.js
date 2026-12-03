@@ -139,6 +139,15 @@ function goBackOneStep() {
   }
 }
 
+function getLocalBlogsCache() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEYS.blogs));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
 function saveBlogs(blogs) {
   try {
     localStorage.setItem(STORAGE_KEYS.blogs, JSON.stringify(blogs));
@@ -203,14 +212,29 @@ async function fetchBlogById(id) {
     throw new Error("Missing blog ID");
   }
 
-  const response = await fetch(
-    `${API_BASE_URL}/blogs/${encodeURIComponent(cleanId)}`
-  );
-  if (!response.ok) {
-    throw new Error("Blog post not found");
+  try {
+    const response = await fetch(
+      `${API_BASE_URL}/blogs/${encodeURIComponent(cleanId)}`
+    );
+    if (response.ok) {
+      const data = await response.json();
+      const post = data.blog || data;
+      if (post && (post.title || post.content)) {
+        return post;
+      }
+    }
+  } catch {
+    // Fall back to local cache if API request fails
   }
-  const data = await response.json();
-  return data.blog || data;
+
+  const localMatch = getLocalBlogsCache().find(
+    (item) => getBlogId(item) === cleanId
+  );
+  if (localMatch) {
+    return localMatch;
+  }
+
+  throw new Error("Blog post not found");
 }
 
 async function createBlogPost({ title, category, content }) {

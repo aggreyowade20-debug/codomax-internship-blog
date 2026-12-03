@@ -10,45 +10,40 @@
   <nav id="navbar" class="navbar"></nav>
 
   <main class="container">
-    <article id="blogDetail" class="card">
-      <p>Loading blog post...</p>
-    </article>
+    <div id="blogDetailContainer">
+      <div class="card"><p>Loading blog post...</p></div>
+    </div>
   </main>
 
   <script src="app.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", async () => {
-      const container = document.getElementById("blogDetail");
+      const container = document.getElementById("blogDetailContainer");
       const params = new URLSearchParams(window.location.search);
-      const blogId = params.get("id");
+      const id = params.get("id");
 
-      if (!blogId || blogId === "undefined" || blogId === "null") {
-        container.innerHTML = `
-          <p class="feedback error">No valid blog post selected. Please open a post from the feed.</p>
-        `;
+      if (!id) {
+        container.innerHTML = `<div class="card"><p class="feedback error">No blog post ID was provided in the URL.</p></div>`;
         return;
       }
 
       try {
-        const post = await fetchBlogById(blogId);
-        const formattedDate = post.createdAt
-          ? new Date(post.createdAt).toLocaleString()
+        const blog = await fetchBlogById(id);
+        const dateStr = blog.createdAt
+          ? new Date(blog.createdAt).toLocaleString()
           : "";
 
+        document.title = `${blog.title || "Blog Post"} | GreyTech Digital Solutions`;
         container.innerHTML = `
-          <span class="badge">${post.category || "General"}</span>
-          <h1>${post.title || "Untitled Post"}</h1>
-          <p class="meta">By ${post.author || "Guest Writer"}${formattedDate ? ` &bull; ${formattedDate}` : ""}</p>
-          <div class="blog-content">${(post.content || "")
-            .split("\n")
-            .filter(Boolean)
-            .map((para) => `<p>${para}</p>`)
-            .join("")}</div>
+          <article class="card">
+            <span class="badge">${blog.category || "General"}</span>
+            <h1>${blog.title || "Untitled Post"}</h1>
+            <p class="meta">By ${blog.author || "Anonymous"}${dateStr ? ` &bull; ${dateStr}` : ""}</p>
+            <div style="white-space: pre-line; line-height: 1.7; color: #1e293b;">${blog.content || ""}</div>
+          </article>
         `;
-      } catch {
-        container.innerHTML = `
-          <p class="feedback error">Could not load blog post from server.</p>
-        `;
+      } catch (err) {
+        container.innerHTML = `<div class="card"><p class="feedback error">${err.message || "Could not load blog post from server."}</p></div>`;
       }
     });
   </script>

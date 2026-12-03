@@ -36,7 +36,9 @@ a:hover {
   color: #0369a1;
 }
 
-/* Top navigation bar */
+/* =========================================================
+   TOP NAVIGATION BAR & SUB-GREETING BAR
+   ========================================================= */
 .navbar {
   position: relative;
   z-index: 1200;
@@ -85,7 +87,6 @@ a:hover {
   border-color: #f6c453;
 }
 
-/* Sub-bar directly below main menu */
 .sub-greeting-bar {
   width: 100%;
   background: rgba(12, 19, 38, 0.86);
@@ -132,7 +133,9 @@ a:hover {
   color: #f6c453;
 }
 
-/* Initial-letter profile avatar & dropdown */
+/* =========================================================
+   EMAIL-INITIAL PROFILE AVATAR & DROPDOWN
+   ========================================================= */
 .profile-menu-wrapper {
   position: relative;
   display: inline-flex;
@@ -183,17 +186,20 @@ a:hover {
 
 .profile-dropdown-label {
   font-size: 0.72rem;
+  line-height: 1.35;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: #94a3b8;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.35rem;
 }
 
 .profile-dropdown-email {
-  font-size: 0.88rem;
+  font-size: 0.9rem;
+  line-height: 1.45;
   font-weight: 600;
   color: #f6c453;
-  word-break: break-all;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 .profile-divider {
@@ -218,7 +224,9 @@ a:hover {
   background: #be123c;
 }
 
-/* Main container & cards */
+/* =========================================================
+   MAIN CONTAINER, CARDS, BUTTONS & FORMS
+   ========================================================= */
 .container {
   flex: 1;
   width: 100%;
@@ -295,6 +303,33 @@ a:hover {
   transform: translateY(-1px);
 }
 
+.btn-secondary {
+  background: #475569;
+  color: #ffffff;
+}
+
+.btn-secondary:hover {
+  background: #334155;
+}
+
+.btn-edit {
+  background: #d97706;
+  color: #ffffff;
+}
+
+.btn-edit:hover {
+  background: #b45309;
+}
+
+.btn-danger {
+  background: #e11d48;
+  color: #ffffff;
+}
+
+.btn-danger:hover {
+  background: #be123c;
+}
+
 .form-group {
   margin-bottom: 1rem;
 }
@@ -334,6 +369,57 @@ a:hover {
 .feedback.error {
   color: #be123c;
   font-weight: 600;
+}
+
+.feedback.success {
+  color: #34d399;
+  font-weight: 600;
+}
+
+/* =========================================================
+   SEARCH/FILTER BAR, STATS & CARD ACTIONS
+   ========================================================= */
+.filter-bar {
+  padding: 0.95rem 1.2rem;
+}
+
+.filter-controls {
+  display: grid;
+  grid-template-columns: 1fr 210px auto;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+@media (max-width: 680px) {
+  .filter-controls {
+    grid-template-columns: 1fr;
+  }
+}
+
+.filter-controls input,
+.filter-controls select {
+  width: 100%;
+  padding: 0.58rem 0.8rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.93rem;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.85rem;
 }
 
 /* =========================================================
@@ -469,7 +555,9 @@ a:hover {
   color: #94a3b8;
 }
 
-/* Policy modal */
+/* =========================================================
+   POLICY & EDIT MODALS
+   ========================================================= */
 .policy-modal {
   position: fixed;
   inset: 0;
@@ -478,7 +566,7 @@ a:hover {
   align-items: center;
   justify-content: center;
   padding: 1rem;
-  z-index: 2000;
+  z-index: 3000;
 }
 
 .policy-modal.hidden {
@@ -494,6 +582,10 @@ a:hover {
   border-radius: 12px;
   padding: 1.25rem 1.4rem;
   box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+}
+
+.edit-modal-card {
+  max-width: 560px;
 }
 
 .policy-modal-header {
@@ -524,83 +616,67 @@ a:hover {
 }
 
 /* =========================================================
-   MODULE 04: SEARCH/FILTER BAR, CRUD ACTION BUTTONS & MODAL
+   MOBILE & SMALL-SCREEN RESPONSIVENESS POLISH
    ========================================================= */
-.filter-bar {
-  padding: 0.95rem 1.2rem;
-}
-
-.filter-controls {
-  display: grid;
-  grid-template-columns: 1fr 210px auto;
-  gap: 0.75rem;
-  align-items: center;
-}
-
-@media (max-width: 680px) {
-  .filter-controls {
-    grid-template-columns: 1fr;
+@media (max-width: 640px) {
+  body {
+    background-attachment: scroll;
   }
-}
 
-.filter-controls input,
-.filter-controls select {
-  width: 100%;
-  padding: 0.58rem 0.8rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  font-family: inherit;
-  font-size: 0.93rem;
-  background: #ffffff;
-  color: #0f172a;
-}
+  .navbar {
+    padding: 0.75rem 1rem;
+  }
 
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1rem;
-  margin: 1.25rem 0;
-}
+  .brand {
+    font-size: 1.05rem;
+  }
 
-.card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-top: 0.85rem;
-}
+  .nav-links {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 0.45rem;
+  }
 
-.btn-secondary {
-  background: #475569;
-  color: #ffffff;
-}
+  .nav-btn {
+    padding: 0.4rem 0.72rem;
+    font-size: 0.84rem;
+  }
 
-.btn-secondary:hover {
-  background: #334155;
-}
+  .sub-greeting-inner {
+    padding: 0.45rem 1rem;
+    flex-wrap: wrap;
+  }
 
-.btn-edit {
-  background: #d97706;
-  color: #ffffff;
-}
+  .container {
+    padding: 1rem 0.85rem;
+  }
 
-.btn-edit:hover {
-  background: #b45309;
-}
+  .card {
+    padding: 1rem 1.05rem;
+    border-radius: 10px;
+  }
 
-.btn-danger {
-  background: #e11d48;
-  color: #ffffff;
-}
+  .page-header h1 {
+    font-size: 1.45rem;
+  }
 
-.btn-danger:hover {
-  background: #be123c;
-}
+  .profile-dropdown {
+    right: -0.25rem;
+    min-width: 230px;
+    max-width: calc(100vw - 1.5rem);
+  }
 
-.feedback.success {
-  color: #34d399;
-  font-weight: 600;
-}
+  .card-actions .btn {
+    flex: 1 1 auto;
+    text-align: center;
+  }
 
-.edit-modal-card {
-  max-width: 560px;
+  .footer-grid {
+    padding: 1.5rem 1rem;
+    gap: 1.25rem;
+  }
+
+  .policy-modal-card {
+    padding: 1rem 1.05rem;
+  }
 }

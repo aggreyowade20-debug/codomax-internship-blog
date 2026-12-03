@@ -15,7 +15,7 @@
       <a class="btn" href="create-blog.html">+ Create Blog</a>
     </div>
 
-    <section class="card filter-bar" aria-label="Search and filter blogs">
+    <section class="card filter-bar">
       <div class="filter-controls">
         <input
           id="searchInput"
@@ -24,7 +24,7 @@
           aria-label="Search blogs"
         />
         <select id="categoryFilter" aria-label="Filter by category">
-          <option value="All">All Categories</option>
+          <option value="all">All Categories</option>
           <option value="Technology">Technology</option>
           <option value="Web Development">Web Development</option>
           <option value="Career">Career</option>
@@ -32,75 +32,108 @@
           <option value="Backend">Backend</option>
           <option value="General">General</option>
         </select>
-        <button id="clearFiltersBtn" type="button" class="btn btn-secondary">Reset</button>
+        <button id="resetFilterBtn" type="button" class="btn btn-secondary">Reset</button>
       </div>
     </section>
 
-    <section id="blogFeed"></section>
+    <div id="blogsContainer">
+      <div class="card"><p>Loading blogs...</p></div>
+    </div>
   </main>
 
   <script src="app.js"></script>
   <script>
-    const feedEl = document.getElementById("blogFeed");
-    const searchInputEl = document.getElementById("searchInput");
-    const categoryFilterEl = document.getElementById("categoryFilter");
-    const clearFiltersBtn = document.getElementById("clearFiltersBtn");
+    const blogsContainer = document.getElementById("blogsContainer");
+    const searchInput = document.getElementById("searchInput");
+    const categoryFilter = document.getElementById("categoryFilter");
+    const resetFilterBtn = document.getElementById("resetFilterBtn");
 
-    function renderBlogCards(blogs) {
-      if (!blogs.length) {
-        feedEl.innerHTML = `<div class="card"><p>No matching blog posts found.</p></div>`;
+    function renderBlogsList(blogs) {
+      if (!Array.isArray(blogs) || blogs.length === 0) {
+        blogsContainer.innerHTML = `
+          <div class="card">
+            <p>No blog posts match your search or filter.</p>
+          </div>
+        `;
         return;
       }
 
-      feedEl.innerHTML = blogs
+      blogsContainer.innerHTML = blogs
         .slice()
         .reverse()
         .map((blog) => {
           const detailHref = buildBlogDetailUrl(blog);
-          const formattedDate = blog.createdAt
+          const dateStr = blog.createdAt
             ? new Date(blog.createdAt).toLocaleString()
             : "";
+          const snippet = String(blog.content || "");
+          const shortText =
+            snippet.length > 220 ? `${snippet.slice(0, 220)}...` : snippet;
 
           return `
             <article class="card">
               <span class="badge">${blog.category || "General"}</span>
               <h2><a href="${detailHref}">${blog.title || "Untitled Post"}</a></h2>
-              <p class="meta">By ${blog.author || "Anonymous"}${formattedDate ? ` &bull; ${formattedDate}` : ""}</p>
-              <p>${blog.content || ""}</p>
-              <a href="${detailHref}" class="btn" style="margin-top: 0.75rem; display: inline-block;">Read More</a>
+              <p class="meta">By ${blog.author || "Anonymous"}${dateStr ? ` &bull; ${dateStr}` : ""}</p>
+              <p>${shortText}</p>
+              <div class="card-actions">
+                <a href="${detailHref}" class="btn">Read More</a>
+              </div>
             </article>
           `;
         })
         .join("");
     }
 
-    async function loadFilteredFeed() {
-      const search = searchInputEl.value;
-      const category = categoryFilterEl.value;
+    async function loadHomeBlogs() {
+      const search = searchInput ? searchInput.value : "";
+      const category = categoryFilter ? categoryFilter.value : "all";
 
       try {
         const blogs = await fetchAllBlogs({ search, category });
-        renderBlogCards(blogs);
+        renderBlogsList(blogs);
       } catch {
-        feedEl.innerHTML = `<div class="card"><p class="feedback error">Start the Express server on port 5000 to load blogs.</p></div>`;
+        const cached = getLocalBlogsCache();
+        if (cached.length > 0) {
+          const q = search.trim().toLowerCase();
+          const cat = category.trim().toLowerCase();
+          const filtered = cached.filter((b) => {
+            const matchesCat =
+              !cat ||
+              cat === "all" ||
+              String(b.category || "").toLowerCase() === cat;
+            const hay = `${b.title || ""} ${b.content || ""} ${b.author || ""} ${b.category || ""}`.toLowerCase();
+            const matchesSearch = !q || hay.includes(q);
+            return matchesCat && matchesSearch;
+          });
+          renderBlogsList(filtered);
+        } else {
+          blogsContainer.innerHTML = `
+            <div class="card">
+              <p class="feedback error">Start the Express server on port 5000 to load blogs.</p>
+            </div>
+          `;
+        }
       }
     }
 
-    let searchTimer = null;
-    searchInputEl.addEventListener("input", () => {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(loadFilteredFeed, 220);
+    document.addEventListener("DOMContentLoaded", () => {
+      loadHomeBlogs();
+
+      if (searchInput) {
+        searchInput.addEventListener("input", loadHomeBlogs);
+      }
+      if (categoryFilter) {
+        categoryFilter.addEventListener("change", loadHomeBlogs);
+      }
+      if (resetFilterBtn) {
+        resetFilterBtn.addEventListener("click", () => {
+          if (searchInput) searchInput.value = "";
+          if (categoryFilter) categoryFilter.value = "all";
+          loadHomeBlogs();
+        });
+      }
     });
-
-    categoryFilterEl.addEventListener("change", loadFilteredFeed);
-
-    clearFiltersBtn.addEventListener("click", () => {
-      searchInputEl.value = "";
-      categoryFilterEl.value = "All";
-      loadFilteredFeed();
-    });
-
-    loadFilteredFeed();
   </script>
 </body>
 </html>
