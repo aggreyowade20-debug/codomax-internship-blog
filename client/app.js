@@ -68,7 +68,9 @@ function resolveUserEmail(user) {
   const users = getUsers();
   const matched = users.find(
     (u) =>
-      (user.name && u.name && u.name.toLowerCase() === String(user.name).toLowerCase()) ||
+      (user.name &&
+        u.name &&
+        u.name.toLowerCase() === String(user.name).toLowerCase()) ||
       (user.username &&
         u.username &&
         u.username.toLowerCase() === String(user.username).toLowerCase())
@@ -135,22 +137,27 @@ function saveBlogs(blogs) {
   localStorage.setItem(STORAGE_KEYS.blogs, JSON.stringify(blogs));
 }
 
-async function fetchAllBlogs() {
-  try {
-    const response = await fetch(`${API_BASE_URL}/blogs`);
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-    const data = await response.json();
-    const list = Array.isArray(data) ? data : data.blogs;
-    if (Array.isArray(list)) {
-      saveBlogs(list);
-      return list;
-    }
-    return getLocalBlogs();
-  } catch {
-    return getLocalBlogs();
+async function fetchAllBlogs({ search = "", category = "" } = {}) {
+  const query = new URLSearchParams();
+  if (search && search.trim()) {
+    query.set("search", search.trim());
   }
+  if (category && category.trim() && category.trim().toLowerCase() !== "all") {
+    query.set("category", category.trim());
+  }
+
+  const suffix = query.toString() ? `?${query.toString()}` : "";
+  const response = await fetch(`${API_BASE_URL}/blogs${suffix}`);
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+
+  const data = await response.json();
+  const list = Array.isArray(data) ? data : data.blogs || [];
+  if (!suffix) {
+    saveBlogs(list);
+  }
+  return list;
 }
 
 async function fetchBlogById(id) {
@@ -177,6 +184,50 @@ async function fetchBlogById(id) {
   }
 
   throw new Error("Blog post not found");
+}
+
+async function updateBlogById(id, { title, category, content }) {
+  const cleanId = String(id || "").trim();
+  if (!cleanId) {
+    throw new Error("Missing blog ID");
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/blogs/${encodeURIComponent(cleanId)}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title, category, content }),
+    }
+  );
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.message || `HTTP ${response.status}`);
+  }
+
+  return data.blog || data;
+}
+
+async function deleteBlogById(id) {
+  const cleanId = String(id || "").trim();
+  if (!cleanId) {
+    throw new Error("Missing blog ID");
+  }
+
+  const response = await fetch(
+    `${API_BASE_URL}/blogs/${encodeURIComponent(cleanId)}`,
+    {
+      method: "DELETE",
+    }
+  );
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.message || `HTTP ${response.status}`);
+  }
+
+  return data;
 }
 
 function buildBlogDetailUrl(blog) {
@@ -230,7 +281,8 @@ function renderNavbar() {
   const linkClass = (page) =>
     currentPage === page ? "nav-btn active" : "nav-btn";
 
-  const email = resolveUserEmail(user) || "No email saved (sign in again to view)";
+  const email =
+    resolveUserEmail(user) || "No email saved (sign in again to view)";
   const initial = getEmailInitial(user);
 
   const authControl = user

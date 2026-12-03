@@ -14,62 +14,93 @@
       <h1>Latest Blog Posts</h1>
       <a class="btn" href="create-blog.html">+ Create Blog</a>
     </div>
+
+    <section class="card filter-bar" aria-label="Search and filter blogs">
+      <div class="filter-controls">
+        <input
+          id="searchInput"
+          type="search"
+          placeholder="Search blogs by title, keyword, or author..."
+          aria-label="Search blogs"
+        />
+        <select id="categoryFilter" aria-label="Filter by category">
+          <option value="All">All Categories</option>
+          <option value="Technology">Technology</option>
+          <option value="Web Development">Web Development</option>
+          <option value="Career">Career</option>
+          <option value="Design">Design</option>
+          <option value="Backend">Backend</option>
+          <option value="General">General</option>
+        </select>
+        <button id="clearFiltersBtn" type="button" class="btn btn-secondary">Reset</button>
+      </div>
+    </section>
+
     <section id="blogFeed"></section>
   </main>
 
   <script src="app.js"></script>
   <script>
     const feedEl = document.getElementById("blogFeed");
-    const apiBase = typeof API_BASE_URL !== "undefined" ? API_BASE_URL : API_BASE;
+    const searchInputEl = document.getElementById("searchInput");
+    const categoryFilterEl = document.getElementById("categoryFilter");
+    const clearFiltersBtn = document.getElementById("clearFiltersBtn");
 
-    async function loadFeed() {
+    function renderBlogCards(blogs) {
+      if (!blogs.length) {
+        feedEl.innerHTML = `<div class="card"><p>No matching blog posts found.</p></div>`;
+        return;
+      }
+
+      feedEl.innerHTML = blogs
+        .slice()
+        .reverse()
+        .map((blog) => {
+          const detailHref = buildBlogDetailUrl(blog);
+          const formattedDate = blog.createdAt
+            ? new Date(blog.createdAt).toLocaleString()
+            : "";
+
+          return `
+            <article class="card">
+              <span class="badge">${blog.category || "General"}</span>
+              <h2><a href="${detailHref}">${blog.title || "Untitled Post"}</a></h2>
+              <p class="meta">By ${blog.author || "Anonymous"}${formattedDate ? ` &bull; ${formattedDate}` : ""}</p>
+              <p>${blog.content || ""}</p>
+              <a href="${detailHref}" class="btn" style="margin-top: 0.75rem; display: inline-block;">Read More</a>
+            </article>
+          `;
+        })
+        .join("");
+    }
+
+    async function loadFilteredFeed() {
+      const search = searchInputEl.value;
+      const category = categoryFilterEl.value;
+
       try {
-        const res = await fetch(`${apiBase}/blogs`);
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-
-        const data = await res.json();
-        const blogs = Array.isArray(data) ? data : data.blogs || [];
-        if (typeof saveBlogs === "function") {
-          saveBlogs(blogs);
-        }
-
-        if (!blogs.length) {
-          feedEl.innerHTML = `<div class="card"><p>No blogs published yet.</p></div>`;
-          return;
-        }
-
-        feedEl.innerHTML = blogs
-          .slice()
-          .reverse()
-          .map((blog) => {
-            const detailHref =
-              typeof buildBlogDetailUrl === "function"
-                ? buildBlogDetailUrl(blog)
-                : `blog.html?id=${encodeURIComponent(blog._id || blog.id || "")}`;
-
-            const formattedDate = blog.createdAt
-              ? new Date(blog.createdAt).toLocaleString()
-              : "";
-
-            return `
-              <article class="card">
-                <span class="badge">${blog.category || "General"}</span>
-                <h2><a href="${detailHref}">${blog.title || "Untitled Post"}</a></h2>
-                <p class="meta">By ${blog.author || "Anonymous"}${formattedDate ? ` &bull; ${formattedDate}` : ""}</p>
-                <p>${blog.content || ""}</p>
-                <a href="${detailHref}" class="btn" style="margin-top: 0.75rem; display: inline-block;">Read More</a>
-              </article>
-            `;
-          })
-          .join("");
+        const blogs = await fetchAllBlogs({ search, category });
+        renderBlogCards(blogs);
       } catch {
         feedEl.innerHTML = `<div class="card"><p class="feedback error">Start the Express server on port 5000 to load blogs.</p></div>`;
       }
     }
 
-    loadFeed();
+    let searchTimer = null;
+    searchInputEl.addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadFilteredFeed, 220);
+    });
+
+    categoryFilterEl.addEventListener("change", loadFilteredFeed);
+
+    clearFiltersBtn.addEventListener("click", () => {
+      searchInputEl.value = "";
+      categoryFilterEl.value = "All";
+      loadFilteredFeed();
+    });
+
+    loadFilteredFeed();
   </script>
 </body>
 </html>

@@ -12,11 +12,11 @@
   <main class="container">
     <section class="card">
       <h1 id="welcomeHeading">Welcome back</h1>
-      <p class="meta">Manage your published articles and create new ones.</p>
+      <p class="meta">Create, edit, update, and delete your published articles.</p>
       <a class="btn" href="create-blog.html">+ New Blog</a>
     </section>
 
-    <section class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin: 1.25rem 0;">
+    <section class="stats-grid">
       <div class="card">
         <strong>Your Posts <span id="userPostCount">0</span></strong>
       </div>
@@ -26,16 +26,81 @@
     </section>
 
     <section>
-      <h2 class="page-header" style="margin-bottom: 0.85rem;"><span style="color: #f8fafc;">Your Published Blogs</span></h2>
+      <div class="page-header" style="margin-bottom: 0.85rem;">
+        <h2 style="margin: 0; color: #f8fafc;">Your Published Blogs</h2>
+      </div>
+      <div id="dashboardFeedback" class="feedback"></div>
       <div id="userBlogsList"></div>
     </section>
   </main>
 
+  <!-- Edit Blog Modal -->
+  <div id="editBlogModal" class="policy-modal hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="policy-modal-card edit-modal-card">
+      <div class="policy-modal-header">
+        <h3 id="editModalTitle">Edit Blog Post</h3>
+        <button id="closeEditModalBtn" type="button" class="policy-close-btn" aria-label="Close edit modal">&times;</button>
+      </div>
+      <form id="editBlogForm">
+        <input id="editBlogId" type="hidden" />
+        <div class="form-group">
+          <label for="editBlogTitle" style="color: #e2e8f0;">Blog Title</label>
+          <input id="editBlogTitle" type="text" required />
+        </div>
+        <div class="form-group">
+          <label for="editBlogCategory" style="color: #e2e8f0;">Category</label>
+          <select id="editBlogCategory">
+            <option value="Technology">Technology</option>
+            <option value="Web Development">Web Development</option>
+            <option value="Career">Career</option>
+            <option value="Design">Design</option>
+            <option value="Backend">Backend</option>
+            <option value="General">General</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="editBlogContent" style="color: #e2e8f0;">Content</label>
+          <textarea id="editBlogContent" rows="5" required></textarea>
+        </div>
+        <div id="editModalFeedback" class="feedback"></div>
+        <div class="card-actions">
+          <button type="submit" class="btn">Save Changes</button>
+          <button id="cancelEditBtn" type="button" class="btn btn-secondary">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="app.js"></script>
   <script>
-    const apiBase = typeof API_BASE_URL !== "undefined" ? API_BASE_URL : API_BASE;
+    let cachedUserBlogs = [];
 
-    document.addEventListener("DOMContentLoaded", async () => {
+    const editModal = document.getElementById("editBlogModal");
+    const editForm = document.getElementById("editBlogForm");
+    const editIdInput = document.getElementById("editBlogId");
+    const editTitleInput = document.getElementById("editBlogTitle");
+    const editCategorySelect = document.getElementById("editBlogCategory");
+    const editContentTextarea = document.getElementById("editBlogContent");
+    const editModalFeedback = document.getElementById("editModalFeedback");
+    const dashboardFeedback = document.getElementById("dashboardFeedback");
+
+    function openEditModal(blogId) {
+      const target = cachedUserBlogs.find((item) => getBlogId(item) === blogId);
+      if (!target) return;
+
+      editIdInput.value = blogId;
+      editTitleInput.value = target.title || "";
+      editCategorySelect.value = target.category || "General";
+      editContentTextarea.value = target.content || "";
+      editModalFeedback.textContent = "";
+      editModal.classList.remove("hidden");
+    }
+
+    function closeEditModal() {
+      editModal.classList.add("hidden");
+    }
+
+    async function loadDashboardBlogs() {
       const user = getCurrentUser();
       const welcomeHeading = document.getElementById("welcomeHeading");
       const userPostCountEl = document.getElementById("userPostCount");
@@ -47,26 +112,25 @@
       }
 
       try {
-        const res = await fetch(`${apiBase}/blogs`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        const allBlogs = Array.isArray(data) ? data : data.blogs || [];
-        saveBlogs(allBlogs);
-
+        const allBlogs = await fetchAllBlogs();
         totalPostCountEl.textContent = allBlogs.length;
 
+        const userEmail = resolveUserEmail(user);
         const myBlogs = user
           ? allBlogs.filter((b) => {
               const sameAuthor =
-                user.name && b.author && b.author.toLowerCase() === user.name.toLowerCase();
+                user.name &&
+                b.author &&
+                b.author.toLowerCase() === user.name.toLowerCase();
               const sameEmail =
-                user.email &&
+                userEmail &&
                 b.authorEmail &&
-                b.authorEmail.toLowerCase() === user.email.toLowerCase();
+                b.authorEmail.toLowerCase() === userEmail.toLowerCase();
               return sameAuthor || sameEmail;
             })
           : [];
 
+        cachedUserBlogs = myBlogs;
         userPostCountEl.textContent = myBlogs.length;
 
         if (!myBlogs.length) {
@@ -78,24 +142,87 @@
           .slice()
           .reverse()
           .map((blog) => {
+            const id = getBlogId(blog);
             const detailHref = buildBlogDetailUrl(blog);
             const dateStr = blog.createdAt
               ? new Date(blog.createdAt).toLocaleString()
               : "";
+
             return `
               <article class="card">
                 <span class="badge">${blog.category || "General"}</span>
                 <h3><a href="${detailHref}">${blog.title || "Untitled Post"}</a></h3>
                 <p class="meta">By ${blog.author || "Anonymous"}${dateStr ? ` &bull; ${dateStr}` : ""}</p>
                 <p>${blog.content || ""}</p>
-                <a href="${detailHref}" class="btn" style="margin-top: 0.75rem; display: inline-block;">Read More</a>
+                <div class="card-actions">
+                  <a href="${detailHref}" class="btn">Read More</a>
+                  <button type="button" class="btn btn-edit" data-edit-id="${id}">Edit</button>
+                  <button type="button" class="btn btn-danger" data-delete-id="${id}">Delete</button>
+                </div>
               </article>
             `;
           })
           .join("");
+
+        userBlogsListEl.querySelectorAll("[data-edit-id]").forEach((btn) => {
+          btn.addEventListener("click", () => openEditModal(btn.dataset.editId));
+        });
+
+        userBlogsListEl.querySelectorAll("[data-delete-id]").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const blogId = btn.dataset.deleteId;
+            const confirmed = window.confirm(
+              "Are you sure you want to delete this blog post?"
+            );
+            if (!confirmed) return;
+
+            try {
+              await deleteBlogById(blogId);
+              dashboardFeedback.textContent = "Blog post deleted.";
+              dashboardFeedback.className = "feedback success";
+              await loadDashboardBlogs();
+            } catch (err) {
+              dashboardFeedback.textContent = err.message || "Failed to delete blog post.";
+              dashboardFeedback.className = "feedback error";
+            }
+          });
+        });
       } catch {
         userBlogsListEl.innerHTML = `<div class="card"><p class="feedback error">Start the Express server on port 5000 to load your blogs.</p></div>`;
       }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      document
+        .getElementById("closeEditModalBtn")
+        .addEventListener("click", closeEditModal);
+      document
+        .getElementById("cancelEditBtn")
+        .addEventListener("click", closeEditModal);
+      editModal.addEventListener("click", (e) => {
+        if (e.target === editModal) closeEditModal();
+      });
+
+      editForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const blogId = editIdInput.value;
+        const title = editTitleInput.value.trim();
+        const category = editCategorySelect.value;
+        const content = editContentTextarea.value.trim();
+
+        try {
+          await updateBlogById(blogId, { title, category, content });
+          closeEditModal();
+          dashboardFeedback.textContent = "Blog post updated successfully.";
+          dashboardFeedback.className = "feedback success";
+          await loadDashboardBlogs();
+        } catch (err) {
+          editModalFeedback.textContent = err.message || "Could not update blog post.";
+          editModalFeedback.className = "feedback error";
+        }
+      });
+
+      loadDashboardBlogs();
     });
   </script>
 </body>

@@ -5,7 +5,7 @@ const bcrypt = require("bcryptjs");
 require("dotenv").config();
 
 const User = require("./models/User");
-const Blog = require("./models/blog");
+const Blog = require("./models/Blog");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -13,6 +13,10 @@ const MONGO_URI = process.env.MONGO_URI;
 
 app.use(cors());
 app.use(express.json());
+
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 // Health check
 app.get("/api/health", (req, res) => {
@@ -25,14 +29,18 @@ app.post("/api/auth/register", async (req, res) => {
     const { name, email, password } = req.body;
 
     if (!name || !email || !password) {
-      return res.status(400).json({ message: "Name, email, and password are required." });
+      return res
+        .status(400)
+        .json({ message: "Name, email, and password are required." });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
     const existingUser = await User.findOne({ email: normalizedEmail });
 
     if (existingUser) {
-      return res.status(409).json({ message: "An account with this email already exists." });
+      return res
+        .status(409)
+        .json({ message: "An account with this email already exists." });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
@@ -49,7 +57,9 @@ app.post("/api/auth/register", async (req, res) => {
     });
   } catch (err) {
     console.error("Register error:", err.message);
-    return res.status(500).json({ message: "Server error during registration." });
+    return res
+      .status(500)
+      .json({ message: "Server error during registration." });
   }
 });
 
@@ -59,7 +69,9 @@ app.post("/api/auth/login", async (req, res) => {
     const { email, password } = req.body;
 
     if (!email || !password) {
-      return res.status(400).json({ message: "Email and password are required." });
+      return res
+        .status(400)
+        .json({ message: "Email and password are required." });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -90,14 +102,18 @@ app.post("/api/auth/forgot-password", async (req, res) => {
     const { email, newPassword } = req.body;
 
     if (!email || !newPassword) {
-      return res.status(400).json({ message: "Email and new password are required." });
+      return res
+        .status(400)
+        .json({ message: "Email and new password are required." });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
     const user = await User.findOne({ email: normalizedEmail });
 
     if (!user) {
-      return res.status(404).json({ message: "No account found with that email address." });
+      return res
+        .status(404)
+        .json({ message: "No account found with that email address." });
     }
 
     user.password = await bcrypt.hash(newPassword, 10);
@@ -106,14 +122,33 @@ app.post("/api/auth/forgot-password", async (req, res) => {
     return res.json({ message: "Password updated successfully." });
   } catch (err) {
     console.error("Forgot password error:", err.message);
-    return res.status(500).json({ message: "Server error updating password." });
+    return res
+      .status(500)
+      .json({ message: "Server error updating password." });
   }
 });
 
-// Get All Blogs API
+// Get All Blogs API (with optional ?search= and ?category= filters)
 app.get("/api/blogs", async (req, res) => {
   try {
-    const blogs = await Blog.find().sort({ createdAt: 1 });
+    const { search, category } = req.query;
+    const filter = {};
+
+    if (category && category.trim() && category.trim().toLowerCase() !== "all") {
+      filter.category = new RegExp(`^${escapeRegex(category.trim())}$`, "i");
+    }
+
+    if (search && search.trim()) {
+      const pattern = new RegExp(escapeRegex(search.trim()), "i");
+      filter.$or = [
+        { title: pattern },
+        { content: pattern },
+        { category: pattern },
+        { author: pattern },
+      ];
+    }
+
+    const blogs = await Blog.find(filter).sort({ createdAt: 1 });
     return res.json({ blogs });
   } catch (err) {
     console.error("Get blogs error:", err.message);
@@ -140,7 +175,9 @@ app.post("/api/blogs", async (req, res) => {
     const { title, category, content, author, authorEmail } = req.body;
 
     if (!title || !content) {
-      return res.status(400).json({ message: "Title and content are required." });
+      return res
+        .status(400)
+        .json({ message: "Title and content are required." });
     }
 
     const newBlog = await Blog.create({
@@ -158,6 +195,62 @@ app.post("/api/blogs", async (req, res) => {
   } catch (err) {
     console.error("Create blog error:", err.message);
     return res.status(500).json({ message: "Failed to create blog." });
+  }
+});
+
+// Update Blog by ID API
+app.put("/api/blogs/:id", async (req, res) => {
+  try {
+    const { title, category, content } = req.body;
+
+    if (!title || !content) {
+      return res
+        .status(400)
+        .json({ message: "Title and content are required." });
+    }
+
+    const updatedFields = {
+      title: title.trim(),
+      content: content.trim(),
+    };
+
+    if (category && category.trim()) {
+      updatedFields.category = category.trim();
+    }
+
+    const updatedBlog = await Blog.findByIdAndUpdate(
+      req.params.id,
+      updatedFields,
+      { new: true, runValidators: true }
+    );
+
+    if (!updatedBlog) {
+      return res.status(404).json({ message: "Blog post not found." });
+    }
+
+    return res.json({
+      message: "Blog updated successfully.",
+      blog: updatedBlog,
+    });
+  } catch (err) {
+    console.error("Update blog error:", err.message);
+    return res.status(400).json({ message: "Invalid blog ID or update data." });
+  }
+});
+
+// Delete Blog by ID API
+app.delete("/api/blogs/:id", async (req, res) => {
+  try {
+    const deletedBlog = await Blog.findByIdAndDelete(req.params.id);
+
+    if (!deletedBlog) {
+      return res.status(404).json({ message: "Blog post not found." });
+    }
+
+    return res.json({ message: "Blog deleted successfully." });
+  } catch (err) {
+    console.error("Delete blog error:", err.message);
+    return res.status(400).json({ message: "Invalid blog ID." });
   }
 });
 
