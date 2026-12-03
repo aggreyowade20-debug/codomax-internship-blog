@@ -12,7 +12,7 @@
   <main class="container">
     <section class="card">
       <h1 id="welcomeHeading">Welcome back</h1>
-      <p class="meta">Create, edit, update, and delete your published articles.</p>
+      <p class="meta">Manage your personal published articles, edit entries, or delete posts.</p>
       <a class="btn" href="create-blog.html">+ New Blog</a>
     </section>
 
@@ -101,6 +101,8 @@
     }
 
     async function loadDashboardBlogs() {
+      if (!requireProtectedPage()) return;
+
       const user = getCurrentUser();
       const welcomeHeading = document.getElementById("welcomeHeading");
       const userPostCountEl = document.getElementById("userPostCount");
@@ -112,29 +114,17 @@
       }
 
       try {
-        const allBlogs = await fetchAllBlogs();
-        totalPostCountEl.textContent = allBlogs.length;
+        const [myBlogs, allBlogs] = await Promise.all([
+          fetchMyBlogs(),
+          fetchAllBlogs().catch(() => []),
+        ]);
 
-        const userEmail = resolveUserEmail(user);
-        const myBlogs = user
-          ? allBlogs.filter((b) => {
-              const sameAuthor =
-                user.name &&
-                b.author &&
-                b.author.toLowerCase() === user.name.toLowerCase();
-              const sameEmail =
-                userEmail &&
-                b.authorEmail &&
-                b.authorEmail.toLowerCase() === userEmail.toLowerCase();
-              return sameAuthor || sameEmail;
-            })
-          : [];
-
+        totalPostCountEl.textContent = allBlogs.length || myBlogs.length;
         cachedUserBlogs = myBlogs;
         userPostCountEl.textContent = myBlogs.length;
 
         if (!myBlogs.length) {
-          userBlogsListEl.innerHTML = `<div class="card"><p>You haven't published any blogs yet.</p></div>`;
+          userBlogsListEl.innerHTML = `<div class="card"><p>You haven't published any blogs yet. Click <strong>+ New Blog</strong> to write your first post.</p></div>`;
           return;
         }
 
@@ -182,17 +172,20 @@
               dashboardFeedback.className = "feedback success";
               await loadDashboardBlogs();
             } catch (err) {
-              dashboardFeedback.textContent = err.message || "Failed to delete blog post.";
+              dashboardFeedback.textContent =
+                err.message || "Failed to delete blog post.";
               dashboardFeedback.className = "feedback error";
             }
           });
         });
-      } catch {
-        userBlogsListEl.innerHTML = `<div class="card"><p class="feedback error">Start the Express server on port 5000 to load your blogs.</p></div>`;
+      } catch (err) {
+        userBlogsListEl.innerHTML = `<div class="card"><p class="feedback error">${err.message || "Start the Express server on port 5000 to load your blogs."}</p></div>`;
       }
     }
 
     document.addEventListener("DOMContentLoaded", () => {
+      if (!requireProtectedPage()) return;
+
       document
         .getElementById("closeEditModalBtn")
         .addEventListener("click", closeEditModal);
@@ -217,7 +210,8 @@
           dashboardFeedback.className = "feedback success";
           await loadDashboardBlogs();
         } catch (err) {
-          editModalFeedback.textContent = err.message || "Could not update blog post.";
+          editModalFeedback.textContent =
+            err.message || "Could not update blog post.";
           editModalFeedback.className = "feedback error";
         }
       });

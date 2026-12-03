@@ -3,6 +3,7 @@ const API_BASE_URL = "http://localhost:5000/api";
 const STORAGE_KEYS = {
   users: "codomax_blog_users",
   currentUser: "codomax_blog_current_user",
+  token: "greytech_auth_token",
   blogs: "codomax_blog_posts",
 };
 
@@ -17,6 +18,8 @@ const PAGES_WITH_MAIN_NAV = new Set([
   "create-blog.html",
 ]);
 
+const PROTECTED_PAGES = new Set(["dashboard.html", "create-blog.html"]);
+
 const SOCIAL_LINKS = {
   instagram: "https://www.instagram.com/_aggrey20/",
   linkedin: "https://www.linkedin.com/in/agerey-ahoya/",
@@ -27,6 +30,27 @@ const SOCIAL_LINKS = {
 function getBlogId(blog) {
   if (!blog) return "";
   return String(blog._id || blog.id || "");
+}
+
+function getAuthToken() {
+  return localStorage.getItem(STORAGE_KEYS.token) || "";
+}
+
+function setAuthToken(token) {
+  if (token) {
+    localStorage.setItem(STORAGE_KEYS.token, token);
+  } else {
+    localStorage.removeItem(STORAGE_KEYS.token);
+  }
+}
+
+function getAuthHeaders(extraHeaders = {}) {
+  const token = getAuthToken();
+  const headers = { ...extraHeaders };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  return headers;
 }
 
 function getUsers() {
@@ -49,12 +73,35 @@ function getCurrentUser() {
   }
 }
 
-function setCurrentUser(user) {
+function setCurrentUser(user, token) {
   if (user) {
     localStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(user));
   } else {
     localStorage.removeItem(STORAGE_KEYS.currentUser);
   }
+
+  if (typeof token === "string") {
+    setAuthToken(token);
+  } else if (!user) {
+    setAuthToken("");
+  }
+}
+
+function clearAuthSession() {
+  setCurrentUser(null, "");
+}
+
+function isAuthenticated() {
+  return Boolean(getAuthToken() && getCurrentUser());
+}
+
+function requireProtectedPage() {
+  const currentPage = window.location.pathname.split("/").pop() || "index.html";
+  if (PROTECTED_PAGES.has(currentPage) && !isAuthenticated()) {
+    window.location.href = "login.html";
+    return false;
+  }
+  return true;
 }
 
 function resolveUserEmail(user) {
@@ -160,6 +207,25 @@ async function fetchAllBlogs({ search = "", category = "" } = {}) {
   return list;
 }
 
+async function fetchMyBlogs() {
+  const response = await fetch(`${API_BASE_URL}/blogs/mine`, {
+    headers: getAuthHeaders(),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 401) {
+    clearAuthSession();
+    window.location.href = "login.html";
+    throw new Error(data.message || "Please sign in again.");
+  }
+
+  if (!response.ok) {
+    throw new Error(data.message || `HTTP ${response.status}`);
+  }
+
+  return Array.isArray(data) ? data : data.blogs || [];
+}
+
 async function fetchBlogById(id) {
   const cleanId = String(id || "").trim();
   if (!cleanId || cleanId === "undefined" || cleanId === "null") {
@@ -186,6 +252,27 @@ async function fetchBlogById(id) {
   throw new Error("Blog post not found");
 }
 
+async function createBlogPost({ title, category, content }) {
+  const response = await fetch(`${API_BASE_URL}/blogs`, {
+    method: "POST",
+    headers: getAuthHeaders({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ title, category, content }),
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 401) {
+    clearAuthSession();
+    window.location.href = "login.html";
+    throw new Error(data.message || "Please sign in to publish a blog.");
+  }
+
+  if (!response.ok) {
+    throw new Error(data.message || `HTTP ${response.status}`);
+  }
+
+  return data.blog || data;
+}
+
 async function updateBlogById(id, { title, category, content }) {
   const cleanId = String(id || "").trim();
   if (!cleanId) {
@@ -196,12 +283,18 @@ async function updateBlogById(id, { title, category, content }) {
     `${API_BASE_URL}/blogs/${encodeURIComponent(cleanId)}`,
     {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: getAuthHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ title, category, content }),
     }
   );
 
   const data = await response.json().catch(() => ({}));
+  if (response.status === 401) {
+    clearAuthSession();
+    window.location.href = "login.html";
+    throw new Error(data.message || "Please sign in again.");
+  }
+
   if (!response.ok) {
     throw new Error(data.message || `HTTP ${response.status}`);
   }
@@ -219,10 +312,17 @@ async function deleteBlogById(id) {
     `${API_BASE_URL}/blogs/${encodeURIComponent(cleanId)}`,
     {
       method: "DELETE",
+      headers: getAuthHeaders(),
     }
   );
 
   const data = await response.json().catch(() => ({}));
+  if (response.status === 401) {
+    clearAuthSession();
+    window.location.href = "login.html";
+    throw new Error(data.message || "Please sign in again.");
+  }
+
   if (!response.ok) {
     throw new Error(data.message || `HTTP ${response.status}`);
   }
@@ -350,7 +450,7 @@ function renderNavbar() {
 
   if (logoutBtn) {
     logoutBtn.addEventListener("click", () => {
-      setCurrentUser(null);
+      clearAuthSession();
       window.location.href = "login.html";
     });
   }
@@ -367,7 +467,7 @@ const POLICY_CONTENT = {
   },
   cookies: {
     title: "Data & Storage Policy",
-    body: `<p>We store active session preferences and cached blog metadata locally in your browser alongside server-backed persistence in MongoDB to provide fast page transitions.</p>`,
+    body: `<p>We store active session tokens, user metadata, and cached blog items locally in your browser alongside server-backed persistence in MongoDB.</p>`,
   },
 };
 
@@ -499,6 +599,7 @@ function renderContactFooter() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  if (!requireProtectedPage()) return;
   renderNavbar();
   renderContactFooter();
 });

@@ -12,7 +12,7 @@
   <main class="container">
     <section class="card auth-card">
       <h1>Welcome Back</h1>
-      <p class="meta">Sign in to manage your blogs on GreyTech Digital Solutions.</p>
+      <p class="meta">Sign in with your JWT-secured account on GreyTech Digital Solutions.</p>
 
       <form id="loginForm">
         <div class="form-group">
@@ -82,19 +82,12 @@
             loggedUser.email = email;
           }
 
-          setCurrentUser(loggedUser);
+          setCurrentUser(loggedUser, data.token || "");
           window.location.href = "dashboard.html";
         } catch {
-          const localUser = getUsers().find(
-            (u) => u.email.toLowerCase() === email.toLowerCase() && u.password === password
-          );
-          if (localUser) {
-            setCurrentUser(localUser);
-            window.location.href = "dashboard.html";
-          } else {
-            feedbackEl.textContent = "Could not connect to server. Please check your connection.";
-            feedbackEl.className = "feedback error";
-          }
+          feedbackEl.textContent =
+            "Could not connect to the backend server on port 5000.";
+          feedbackEl.className = "feedback error";
         }
       });
     });

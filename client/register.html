@@ -12,7 +12,7 @@
   <main class="container">
     <section class="card auth-card">
       <h1>Create Account</h1>
-      <p class="meta">Join GreyTech Digital Solutions to write and share posts.</p>
+      <p class="meta">Join GreyTech Digital Solutions to publish and manage your posts.</p>
 
       <form id="registerForm">
         <div class="form-group">
@@ -93,16 +93,13 @@
           const users = getUsers();
           users.push({ name: newUser.name, email: newUser.email, password });
           saveUsers(users);
-          setCurrentUser(newUser);
+          setCurrentUser(newUser, data.token || "");
 
           window.location.href = "dashboard.html";
         } catch {
-          const users = getUsers();
-          const newUser = { name, email, password };
-          users.push(newUser);
-          saveUsers(users);
-          setCurrentUser(newUser);
-          window.location.href = "dashboard.html";
+          feedbackEl.textContent =
+            "Could not connect to the backend server on port 5000.";
+          feedbackEl.className = "feedback error";
         }
       });
     });

@@ -33,6 +33,8 @@
             <option value="Web Development">Web Development</option>
             <option value="Career">Career</option>
             <option value="Design">Design</option>
+            <option value="Backend">Backend</option>
+            <option value="General">General</option>
           </select>
         </div>
 
@@ -55,41 +57,24 @@
 
   <script src="app.js"></script>
   <script>
-    const apiBase = typeof API_BASE_URL !== "undefined" ? API_BASE_URL : API_BASE;
-
     document.addEventListener("DOMContentLoaded", () => {
+      if (!requireProtectedPage()) return;
+
       const form = document.getElementById("createBlogForm");
       const feedbackEl = document.getElementById("createBlogFeedback");
 
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const user = getCurrentUser();
         const title = document.getElementById("blogTitle").value.trim();
         const category = document.getElementById("blogCategory").value;
         const content = document.getElementById("blogContent").value.trim();
 
-        const payload = {
-          title,
-          category,
-          content,
-          author: (user && (user.name || user.username)) || "Anonymous",
-          authorEmail: (user && user.email) || "",
-        };
-
         try {
-          const res = await fetch(`${apiBase}/blogs`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
-          });
-
-          if (!res.ok) {
-            throw new Error(`HTTP ${res.status}`);
-          }
-
-          window.location.href = "index.html";
-        } catch {
-          feedbackEl.textContent = "Could not publish blog post. Make sure the server is running.";
+          await createBlogPost({ title, category, content });
+          window.location.href = "dashboard.html";
+        } catch (err) {
+          feedbackEl.textContent =
+            err.message || "Could not publish blog post. Make sure you are signed in.";
           feedbackEl.className = "feedback error";
         }
       });
