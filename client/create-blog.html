@@ -58,8 +58,6 @@
   <script src="app.js"></script>
   <script>
     document.addEventListener("DOMContentLoaded", () => {
-      if (!requireProtectedPage()) return;
-
       const form = document.getElementById("createBlogForm");
       const feedbackEl = document.getElementById("createBlogFeedback");
 
@@ -74,7 +72,7 @@
           window.location.href = "dashboard.html";
         } catch (err) {
           feedbackEl.textContent =
-            err.message || "Could not publish blog post. Make sure you are signed in.";
+            err.message || "Could not publish blog post. Make sure the server is running.";
           feedbackEl.className = "feedback error";
         }
       });

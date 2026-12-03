@@ -12,7 +12,7 @@
   <main class="container">
     <section class="card auth-card">
       <h1>Welcome Back</h1>
-      <p class="meta">Sign in with your JWT-secured account on GreyTech Digital Solutions.</p>
+      <p class="meta">Sign in to open your dashboard on GreyTech Digital Solutions.</p>
 
       <form id="loginForm">
         <div class="form-group">
@@ -38,7 +38,7 @@
         </div>
 
         <div id="loginFeedback" class="feedback"></div>
-        <button type="submit" class="btn" style="width: 100%;">Login</button>
+        <button id="loginSubmitBtn" type="submit" class="btn" style="width: 100%;">Login</button>
       </form>
 
       <p class="meta" style="margin-top: 1rem;">
@@ -54,11 +54,16 @@
     document.addEventListener("DOMContentLoaded", () => {
       const form = document.getElementById("loginForm");
       const feedbackEl = document.getElementById("loginFeedback");
+      const submitBtn = document.getElementById("loginSubmitBtn");
 
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const email = document.getElementById("loginEmail").value.trim();
         const password = document.getElementById("loginPassword").value;
+
+        feedbackEl.textContent = "Signing in...";
+        feedbackEl.className = "feedback";
+        submitBtn.disabled = true;
 
         try {
           const res = await fetch(`${apiBase}/auth/login`, {
@@ -66,11 +71,12 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ email, password }),
           });
-          const data = await res.json();
+          const data = await res.json().catch(() => ({}));
 
           if (!res.ok) {
             feedbackEl.textContent = data.message || "Invalid email or password.";
             feedbackEl.className = "feedback error";
+            submitBtn.disabled = false;
             return;
           }
 
@@ -88,6 +94,7 @@
           feedbackEl.textContent =
             "Could not connect to the backend server on port 5000.";
           feedbackEl.className = "feedback error";
+          submitBtn.disabled = false;
         }
       });
     });

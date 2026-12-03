@@ -101,8 +101,6 @@
     }
 
     async function loadDashboardBlogs() {
-      if (!requireProtectedPage()) return;
-
       const user = getCurrentUser();
       const welcomeHeading = document.getElementById("welcomeHeading");
       const userPostCountEl = document.getElementById("userPostCount");
@@ -111,17 +109,22 @@
 
       if (user && (user.name || user.username)) {
         welcomeHeading.textContent = `Welcome back, ${user.name || user.username}`;
+      } else {
+        welcomeHeading.textContent = "Dashboard";
       }
 
       try {
-        const [myBlogs, allBlogs] = await Promise.all([
-          fetchMyBlogs(),
-          fetchAllBlogs().catch(() => []),
-        ]);
+        const allBlogs = await fetchAllBlogs();
+        totalPostCountEl.textContent = allBlogs.length;
 
-        totalPostCountEl.textContent = allBlogs.length || myBlogs.length;
+        const myBlogs = user ? await fetchMyBlogs() : [];
         cachedUserBlogs = myBlogs;
         userPostCountEl.textContent = myBlogs.length;
+
+        if (!user) {
+          userBlogsListEl.innerHTML = `<div class="card"><p>Sign in via <a href="login.html">Login</a> or <a href="register.html">Register</a> to view and manage your personal blogs.</p></div>`;
+          return;
+        }
 
         if (!myBlogs.length) {
           userBlogsListEl.innerHTML = `<div class="card"><p>You haven't published any blogs yet. Click <strong>+ New Blog</strong> to write your first post.</p></div>`;
@@ -178,14 +181,12 @@
             }
           });
         });
-      } catch (err) {
-        userBlogsListEl.innerHTML = `<div class="card"><p class="feedback error">${err.message || "Start the Express server on port 5000 to load your blogs."}</p></div>`;
+      } catch {
+        userBlogsListEl.innerHTML = `<div class="card"><p class="feedback error">Start the Express server on port 5000 to load your blogs.</p></div>`;
       }
     }
 
     document.addEventListener("DOMContentLoaded", () => {
-      if (!requireProtectedPage()) return;
-
       document
         .getElementById("closeEditModalBtn")
         .addEventListener("click", closeEditModal);

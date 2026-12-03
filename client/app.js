@@ -16,9 +16,9 @@ const PAGES_WITH_MAIN_NAV = new Set([
   "index.html",
   "dashboard.html",
   "create-blog.html",
+  "login.html",
+  "register.html",
 ]);
-
-const PROTECTED_PAGES = new Set(["dashboard.html", "create-blog.html"]);
 
 const SOCIAL_LINKS = {
   instagram: "https://www.instagram.com/_aggrey20/",
@@ -33,15 +33,21 @@ function getBlogId(blog) {
 }
 
 function getAuthToken() {
-  return localStorage.getItem(STORAGE_KEYS.token) || "";
+  try {
+    return localStorage.getItem(STORAGE_KEYS.token) || "";
+  } catch {
+    return "";
+  }
 }
 
 function setAuthToken(token) {
-  if (token) {
-    localStorage.setItem(STORAGE_KEYS.token, token);
-  } else {
-    localStorage.removeItem(STORAGE_KEYS.token);
-  }
+  try {
+    if (token) {
+      localStorage.setItem(STORAGE_KEYS.token, token);
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.token);
+    }
+  } catch {}
 }
 
 function getAuthHeaders(extraHeaders = {}) {
@@ -62,7 +68,9 @@ function getUsers() {
 }
 
 function saveUsers(users) {
-  localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(users));
+  try {
+    localStorage.setItem(STORAGE_KEYS.users, JSON.stringify(users));
+  } catch {}
 }
 
 function getCurrentUser() {
@@ -74,34 +82,22 @@ function getCurrentUser() {
 }
 
 function setCurrentUser(user, token) {
-  if (user) {
-    localStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(user));
-  } else {
-    localStorage.removeItem(STORAGE_KEYS.currentUser);
-  }
-
-  if (typeof token === "string") {
-    setAuthToken(token);
-  } else if (!user) {
-    setAuthToken("");
-  }
+  try {
+    if (user) {
+      localStorage.setItem(STORAGE_KEYS.currentUser, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.currentUser);
+    }
+    if (typeof token === "string") {
+      setAuthToken(token);
+    } else if (!user) {
+      setAuthToken("");
+    }
+  } catch {}
 }
 
 function clearAuthSession() {
   setCurrentUser(null, "");
-}
-
-function isAuthenticated() {
-  return Boolean(getAuthToken() && getCurrentUser());
-}
-
-function requireProtectedPage() {
-  const currentPage = window.location.pathname.split("/").pop() || "index.html";
-  if (PROTECTED_PAGES.has(currentPage) && !isAuthenticated()) {
-    window.location.href = "login.html";
-    return false;
-  }
-  return true;
 }
 
 function resolveUserEmail(user) {
@@ -143,45 +139,10 @@ function goBackOneStep() {
   }
 }
 
-function getLocalBlogs() {
-  try {
-    const existing = JSON.parse(localStorage.getItem(STORAGE_KEYS.blogs));
-    if (Array.isArray(existing) && existing.length > 0) {
-      return existing;
-    }
-  } catch {
-    // Fall back to starter blogs
-  }
-
-  const starterBlogs = [
-    {
-      id: "1",
-      title: "Building Clean Frontend Layouts",
-      category: "Frontend",
-      author: "Demo Author",
-      authorEmail: "demo@example.com",
-      content:
-        "Structuring clean HTML pages, reusable CSS styles, and responsive layouts makes full-stack development much smoother.",
-      createdAt: new Date().toISOString(),
-    },
-    {
-      id: "2",
-      title: "Planning Your Full-Stack Workflow",
-      category: "Web Dev",
-      author: "Demo Author",
-      authorEmail: "demo@example.com",
-      content:
-        "Start with a clear interface and working user flows first, then connect a backend API and database in later modules.",
-      createdAt: new Date().toISOString(),
-    },
-  ];
-
-  localStorage.setItem(STORAGE_KEYS.blogs, JSON.stringify(starterBlogs));
-  return starterBlogs;
-}
-
 function saveBlogs(blogs) {
-  localStorage.setItem(STORAGE_KEYS.blogs, JSON.stringify(blogs));
+  try {
+    localStorage.setItem(STORAGE_KEYS.blogs, JSON.stringify(blogs));
+  } catch {}
 }
 
 async function fetchAllBlogs({ search = "", category = "" } = {}) {
@@ -208,22 +169,32 @@ async function fetchAllBlogs({ search = "", category = "" } = {}) {
 }
 
 async function fetchMyBlogs() {
-  const response = await fetch(`${API_BASE_URL}/blogs/mine`, {
-    headers: getAuthHeaders(),
+  const user = getCurrentUser();
+  const token = getAuthToken();
+
+  if (token) {
+    const response = await fetch(`${API_BASE_URL}/blogs/mine`, {
+      headers: getAuthHeaders(),
+    });
+    if (response.ok) {
+      const data = await response.json();
+      return Array.isArray(data) ? data : data.blogs || [];
+    }
+  }
+
+  const allBlogs = await fetchAllBlogs();
+  if (!user) return [];
+
+  const userEmail = resolveUserEmail(user).toLowerCase();
+  const userName = String(user.name || user.username || "").trim().toLowerCase();
+
+  return allBlogs.filter((b) => {
+    const blogEmail = String(b.authorEmail || "").trim().toLowerCase();
+    const blogAuthor = String(b.author || "").trim().toLowerCase();
+    const matchEmail = Boolean(userEmail && blogEmail && blogEmail === userEmail);
+    const matchAuthor = Boolean(userName && blogAuthor && blogAuthor === userName);
+    return matchEmail || matchAuthor;
   });
-
-  const data = await response.json().catch(() => ({}));
-  if (response.status === 401) {
-    clearAuthSession();
-    window.location.href = "login.html";
-    throw new Error(data.message || "Please sign in again.");
-  }
-
-  if (!response.ok) {
-    throw new Error(data.message || `HTTP ${response.status}`);
-  }
-
-  return Array.isArray(data) ? data : data.blogs || [];
 }
 
 async function fetchBlogById(id) {
@@ -232,40 +203,33 @@ async function fetchBlogById(id) {
     throw new Error("Missing blog ID");
   }
 
-  try {
-    const response = await fetch(
-      `${API_BASE_URL}/blogs/${encodeURIComponent(cleanId)}`
-    );
-    if (response.ok) {
-      const data = await response.json();
-      return data.blog || data;
-    }
-  } catch {
-    // Try local cache fallback below
+  const response = await fetch(
+    `${API_BASE_URL}/blogs/${encodeURIComponent(cleanId)}`
+  );
+  if (!response.ok) {
+    throw new Error("Blog post not found");
   }
-
-  const localMatch = getLocalBlogs().find((item) => getBlogId(item) === cleanId);
-  if (localMatch) {
-    return localMatch;
-  }
-
-  throw new Error("Blog post not found");
+  const data = await response.json();
+  return data.blog || data;
 }
 
 async function createBlogPost({ title, category, content }) {
+  const user = getCurrentUser();
+  const payload = {
+    title,
+    category,
+    content,
+    author: (user && (user.name || user.username)) || "Guest Writer",
+    authorEmail: resolveUserEmail(user) || null,
+  };
+
   const response = await fetch(`${API_BASE_URL}/blogs`, {
     method: "POST",
     headers: getAuthHeaders({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ title, category, content }),
+    body: JSON.stringify(payload),
   });
 
   const data = await response.json().catch(() => ({}));
-  if (response.status === 401) {
-    clearAuthSession();
-    window.location.href = "login.html";
-    throw new Error(data.message || "Please sign in to publish a blog.");
-  }
-
   if (!response.ok) {
     throw new Error(data.message || `HTTP ${response.status}`);
   }
@@ -289,12 +253,6 @@ async function updateBlogById(id, { title, category, content }) {
   );
 
   const data = await response.json().catch(() => ({}));
-  if (response.status === 401) {
-    clearAuthSession();
-    window.location.href = "login.html";
-    throw new Error(data.message || "Please sign in again.");
-  }
-
   if (!response.ok) {
     throw new Error(data.message || `HTTP ${response.status}`);
   }
@@ -317,12 +275,6 @@ async function deleteBlogById(id) {
   );
 
   const data = await response.json().catch(() => ({}));
-  if (response.status === 401) {
-    clearAuthSession();
-    window.location.href = "login.html";
-    throw new Error(data.message || "Please sign in again.");
-  }
-
   if (!response.ok) {
     throw new Error(data.message || `HTTP ${response.status}`);
   }
@@ -381,8 +333,7 @@ function renderNavbar() {
   const linkClass = (page) =>
     currentPage === page ? "nav-btn active" : "nav-btn";
 
-  const email =
-    resolveUserEmail(user) || "No email saved (sign in again to view)";
+  const email = resolveUserEmail(user) || "Not signed in";
   const initial = getEmailInitial(user);
 
   const authControl = user
@@ -399,7 +350,7 @@ function renderNavbar() {
           ${initial}
         </button>
         <div id="profileDropdown" class="profile-dropdown hidden" role="menu">
-          <div class="profile-dropdown-label">Signed-in Email</div>
+          <div class="profile-dropdown-label">Registered Email</div>
           <div id="profileEmailText" class="profile-dropdown-email">${email}</div>
           <hr class="profile-divider" />
           <button id="logoutBtn" type="button" class="logout-dropdown-btn" role="menuitem">
@@ -451,7 +402,7 @@ function renderNavbar() {
   if (logoutBtn) {
     logoutBtn.addEventListener("click", () => {
       clearAuthSession();
-      window.location.href = "login.html";
+      window.location.href = "index.html";
     });
   }
 }
@@ -599,7 +550,15 @@ function renderContactFooter() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  if (!requireProtectedPage()) return;
-  renderNavbar();
-  renderContactFooter();
+  try {
+    renderNavbar();
+  } catch (err) {
+    console.error("Navbar render error:", err);
+  }
+
+  try {
+    renderContactFooter();
+  } catch (err) {
+    console.error("Footer render error:", err);
+  }
 });
