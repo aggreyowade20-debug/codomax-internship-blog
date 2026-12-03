@@ -3,89 +3,100 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dashboard - BlogApp</title>
+  <title>Dashboard | GreyTech Digital Solutions</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="navbar">
-    <a href="index.html" class="brand">BlogApp</a>
-    <nav id="navLinks"></nav>
-  </header>
+  <nav id="navbar" class="navbar"></nav>
 
   <main class="container">
-    <section class="dashboard-header card">
-      <div>
-        <h1 id="welcomeText">Welcome back</h1>
-        <p class="subtitle">Manage your published articles and create new ones.</p>
-      </div>
-      <a href="create-blog.html" class="btn">+ New Blog</a>
+    <section class="card">
+      <h1 id="welcomeHeading">Welcome back</h1>
+      <p class="meta">Manage your published articles and create new ones.</p>
+      <a class="btn" href="create-blog.html">+ New Blog</a>
     </section>
 
-    <section class="stats-grid">
-      <div class="card stat-card">
-        <span class="stat-label">Your Posts</span>
-        <strong id="myBlogsCount" class="stat-value">0</strong>
+    <section class="stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin: 1.25rem 0;">
+      <div class="card">
+        <strong>Your Posts <span id="userPostCount">0</span></strong>
       </div>
-      <div class="card stat-card">
-        <span class="stat-label">Total Community Posts</span>
-        <strong id="totalBlogsCount" class="stat-value">0</strong>
+      <div class="card">
+        <strong>Total Community Posts <span id="totalPostCount">0</span></strong>
       </div>
     </section>
 
-    <h2 class="section-title">Your Published Blogs</h2>
-    <section id="userBlogs" class="blog-grid"></section>
+    <section>
+      <h2 class="page-header" style="margin-bottom: 0.85rem;"><span style="color: #f8fafc;">Your Published Blogs</span></h2>
+      <div id="userBlogsList"></div>
+    </section>
   </main>
 
   <script src="app.js"></script>
   <script>
-    const user = typeof getCurrentUser === "function"
-      ? getCurrentUser()
-      : JSON.parse(localStorage.getItem("blogapp_current_user") || "null");
+    const apiBase = typeof API_BASE_URL !== "undefined" ? API_BASE_URL : API_BASE;
 
-    if (!user) {
-      window.location.href = "login.html";
-    } else {
-      document.getElementById("welcomeText").textContent = `Welcome back, ${user.name}`;
-    }
+    document.addEventListener("DOMContentLoaded", async () => {
+      const user = getCurrentUser();
+      const welcomeHeading = document.getElementById("welcomeHeading");
+      const userPostCountEl = document.getElementById("userPostCount");
+      const totalPostCountEl = document.getElementById("totalPostCount");
+      const userBlogsListEl = document.getElementById("userBlogsList");
 
-    async function loadDashboard() {
-      const userBlogsEl = document.getElementById("userBlogs");
+      if (user && (user.name || user.username)) {
+        welcomeHeading.textContent = `Welcome back, ${user.name || user.username}`;
+      }
 
       try {
-        const res = await fetch("http://localhost:5000/api/blogs");
+        const res = await fetch(`${apiBase}/blogs`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        const allBlogs = data.blogs || [];
-        const myBlogs = allBlogs.filter((b) => b.authorEmail === user.email);
+        const allBlogs = Array.isArray(data) ? data : data.blogs || [];
+        saveBlogs(allBlogs);
 
-        document.getElementById("totalBlogsCount").textContent = allBlogs.length;
-        document.getElementById("myBlogsCount").textContent = myBlogs.length;
+        totalPostCountEl.textContent = allBlogs.length;
+
+        const myBlogs = user
+          ? allBlogs.filter((b) => {
+              const sameAuthor =
+                user.name && b.author && b.author.toLowerCase() === user.name.toLowerCase();
+              const sameEmail =
+                user.email &&
+                b.authorEmail &&
+                b.authorEmail.toLowerCase() === user.email.toLowerCase();
+              return sameAuthor || sameEmail;
+            })
+          : [];
+
+        userPostCountEl.textContent = myBlogs.length;
 
         if (!myBlogs.length) {
-          userBlogsEl.innerHTML = `<div class="card"><p>You haven't published any blogs yet. Click <strong>+ New Blog</strong> to write one.</p></div>`;
+          userBlogsListEl.innerHTML = `<div class="card"><p>You haven't published any blogs yet.</p></div>`;
           return;
         }
 
-        userBlogsEl.innerHTML = myBlogs
+        userBlogsListEl.innerHTML = myBlogs
           .slice()
           .reverse()
-          .map(
-            (blog) => `
-            <article class="card">
-  <span class="badge">${blog.category || "General"}</span>
-  <h2><a href="blog.html?id=${blog._id}">${blog.title}</a></h2>
-  <p class="meta">By ${blog.author || "Anonymous"} &bull; ${new Date(blog.createdAt).toLocaleString()}</p>
-  <p>${blog.content}</p>
-  <a href="blog.html?id=${blog._id}" class="btn" style="margin-top: 0.75rem; display: inline-block;">Read More</a>
-            </article>
-          `
-          )
+          .map((blog) => {
+            const detailHref = buildBlogDetailUrl(blog);
+            const dateStr = blog.createdAt
+              ? new Date(blog.createdAt).toLocaleString()
+              : "";
+            return `
+              <article class="card">
+                <span class="badge">${blog.category || "General"}</span>
+                <h3><a href="${detailHref}">${blog.title || "Untitled Post"}</a></h3>
+                <p class="meta">By ${blog.author || "Anonymous"}${dateStr ? ` &bull; ${dateStr}` : ""}</p>
+                <p>${blog.content || ""}</p>
+                <a href="${detailHref}" class="btn" style="margin-top: 0.75rem; display: inline-block;">Read More</a>
+              </article>
+            `;
+          })
           .join("");
-      } catch (err) {
-        userBlogsEl.innerHTML = `<div class="card"><p class="feedback error">Start the Express server on port 5000 to load your dashboard posts.</p></div>`;
+      } catch {
+        userBlogsListEl.innerHTML = `<div class="card"><p class="feedback error">Start the Express server on port 5000 to load your blogs.</p></div>`;
       }
-    }
-
-    if (user) loadDashboard();
+    });
   </script>
 </body>
 </html>

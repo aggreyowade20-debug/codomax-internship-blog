@@ -7,11 +7,9 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header id="navbar"></header>
+  <nav id="navbar" class="navbar"></nav>
 
   <main class="container">
-    <a href="index.html" class="btn">&larr; Back to Feed</a>
-
     <article id="blogDetail" class="card">
       <p>Loading blog post...</p>
     </article>
@@ -26,7 +24,7 @@
 
       if (!blogId || blogId === "undefined" || blogId === "null") {
         container.innerHTML = `
-          <p class="error-text">No valid blog post selected. Please open a post from the feed.</p>
+          <p class="feedback error">No valid blog post selected. Please open a post from the feed.</p>
         `;
         return;
       }
@@ -34,7 +32,7 @@
       try {
         const post = await fetchBlogById(blogId);
         const formattedDate = post.createdAt
-          ? new Date(post.createdAt).toLocaleDateString()
+          ? new Date(post.createdAt).toLocaleString()
           : "";
 
         container.innerHTML = `
@@ -49,7 +47,7 @@
         `;
       } catch {
         container.innerHTML = `
-          <p class="error-text">Could not load blog post from server.</p>
+          <p class="feedback error">Could not load blog post from server.</p>
         `;
       }
     });

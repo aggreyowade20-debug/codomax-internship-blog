@@ -3,86 +3,100 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Login - BlogApp</title>
+  <title>Login | GreyTech Digital Solutions</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="navbar">
-    <a href="index.html" class="brand">BlogApp</a>
-    <nav id="navLinks"></nav>
-  </header>
+  <nav id="navbar" class="navbar"></nav>
 
   <main class="container">
     <section class="card auth-card">
-      <h1>Login</h1>
-      <p class="subtitle">Sign in to access your dashboard and publish posts.</p>
+      <h1>Welcome Back</h1>
+      <p class="meta">Sign in to manage your blogs on GreyTech Digital Solutions.</p>
 
       <form id="loginForm">
         <div class="form-group">
-          <label for="email">Email Address</label>
-          <input id="email" type="email" required placeholder="you@example.com" />
+          <label for="loginEmail">Email Address</label>
+          <input
+            id="loginEmail"
+            name="email"
+            type="email"
+            placeholder="you@example.com"
+            required
+          />
         </div>
 
         <div class="form-group">
-          <label for="password">Password</label>
-          <input id="password" type="password" required placeholder="Enter your password" />
+          <label for="loginPassword">Password</label>
+          <input
+            id="loginPassword"
+            name="password"
+            type="password"
+            placeholder="Enter your password"
+            required
+          />
         </div>
 
-        <button class="btn" type="submit">Login</button>
-        <p id="feedback" class="feedback"></p>
+        <div id="loginFeedback" class="feedback"></div>
+        <button type="submit" class="btn" style="width: 100%;">Login</button>
       </form>
 
-      <p class="auth-footer">
-        <a href="forgot-password.html">Forgot password?</a>
-      </p>
-      <p class="auth-footer">
-        New here? <a href="register.html">Create an account</a>
+      <p class="meta" style="margin-top: 1rem;">
+        Don't have an account? <a href="register.html">Register here</a>
       </p>
     </section>
   </main>
 
   <script src="app.js"></script>
   <script>
-    const form = document.getElementById("loginForm");
-    const feedbackEl = document.getElementById("feedback");
+    const apiBase = typeof API_BASE_URL !== "undefined" ? API_BASE_URL : API_BASE;
 
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      feedbackEl.textContent = "Signing in...";
-      feedbackEl.className = "feedback";
+    document.addEventListener("DOMContentLoaded", () => {
+      const form = document.getElementById("loginForm");
+      const feedbackEl = document.getElementById("loginFeedback");
 
-      const payload = {
-        email: document.getElementById("email").value.trim().toLowerCase(),
-        password: document.getElementById("password").value,
-      };
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const email = document.getElementById("loginEmail").value.trim();
+        const password = document.getElementById("loginPassword").value;
 
-      try {
-        const res = await fetch("http://localhost:5000/api/auth/login", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
+        try {
+          const res = await fetch(`${apiBase}/auth/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password }),
+          });
+          const data = await res.json();
 
-        if (!res.ok) {
-          feedbackEl.textContent = data.message || "Invalid email or password.";
-          feedbackEl.classList.add("error");
-          return;
+          if (!res.ok) {
+            feedbackEl.textContent = data.message || "Invalid email or password.";
+            feedbackEl.className = "feedback error";
+            return;
+          }
+
+          const loggedUser = data.user || {
+            name: email.split("@")[0],
+            email,
+          };
+          if (!loggedUser.email) {
+            loggedUser.email = email;
+          }
+
+          setCurrentUser(loggedUser);
+          window.location.href = "dashboard.html";
+        } catch {
+          const localUser = getUsers().find(
+            (u) => u.email.toLowerCase() === email.toLowerCase() && u.password === password
+          );
+          if (localUser) {
+            setCurrentUser(localUser);
+            window.location.href = "dashboard.html";
+          } else {
+            feedbackEl.textContent = "Could not connect to server. Please check your connection.";
+            feedbackEl.className = "feedback error";
+          }
         }
-
-        if (typeof setCurrentUser === "function") {
-          setCurrentUser(data.user);
-        } else {
-          localStorage.setItem("blogapp_current_user", JSON.stringify(data.user));
-        }
-
-        feedbackEl.textContent = "Login successful! Redirecting to dashboard...";
-        feedbackEl.classList.add("success");
-        setTimeout(() => (window.location.href = "dashboard.html"), 700);
-      } catch (err) {
-        feedbackEl.textContent = "Could not connect to backend server on port 5000.";
-        feedbackEl.classList.add("error");
-      }
+      });
     });
   </script>
 </body>

@@ -3,41 +3,56 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Register - BlogApp</title>
+  <title>Register | GreyTech Digital Solutions</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="navbar">
-    <a href="index.html" class="brand">BlogApp</a>
-    <nav id="navLinks"></nav>
-  </header>
+  <nav id="navbar" class="navbar"></nav>
 
   <main class="container">
     <section class="card auth-card">
-      <h1>Register</h1>
-      <p class="subtitle">Create an account to manage posts on your dashboard.</p>
+      <h1>Create Account</h1>
+      <p class="meta">Join GreyTech Digital Solutions to write and share posts.</p>
 
       <form id="registerForm">
         <div class="form-group">
-          <label for="name">Full Name</label>
-          <input id="name" type="text" required placeholder="Your full name" />
+          <label for="regName">Full Name</label>
+          <input
+            id="regName"
+            name="name"
+            type="text"
+            placeholder="Your full name"
+            required
+          />
         </div>
 
         <div class="form-group">
-          <label for="email">Email Address</label>
-          <input id="email" type="email" required placeholder="you@example.com" />
+          <label for="regEmail">Email Address</label>
+          <input
+            id="regEmail"
+            name="email"
+            type="email"
+            placeholder="you@example.com"
+            required
+          />
         </div>
 
         <div class="form-group">
-          <label for="password">Password</label>
-          <input id="password" type="password" required placeholder="Create a password" />
+          <label for="regPassword">Password</label>
+          <input
+            id="regPassword"
+            name="password"
+            type="password"
+            placeholder="Create a password"
+            required
+          />
         </div>
 
-        <button class="btn" type="submit">Create Account</button>
-        <p id="feedback" class="feedback"></p>
+        <div id="registerFeedback" class="feedback"></div>
+        <button type="submit" class="btn" style="width: 100%;">Register</button>
       </form>
 
-      <p class="auth-footer">
+      <p class="meta" style="margin-top: 1rem;">
         Already have an account? <a href="login.html">Login here</a>
       </p>
     </section>
@@ -45,41 +60,51 @@
 
   <script src="app.js"></script>
   <script>
-    const form = document.getElementById("registerForm");
-    const feedbackEl = document.getElementById("feedback");
+    const apiBase = typeof API_BASE_URL !== "undefined" ? API_BASE_URL : API_BASE;
 
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      feedbackEl.textContent = "Creating account...";
-      feedbackEl.className = "feedback";
+    document.addEventListener("DOMContentLoaded", () => {
+      const form = document.getElementById("registerForm");
+      const feedbackEl = document.getElementById("registerFeedback");
 
-      const payload = {
-        name: document.getElementById("name").value.trim(),
-        email: document.getElementById("email").value.trim().toLowerCase(),
-        password: document.getElementById("password").value,
-      };
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = document.getElementById("regName").value.trim();
+        const email = document.getElementById("regEmail").value.trim();
+        const password = document.getElementById("regPassword").value;
 
-      try {
-        const res = await fetch("http://localhost:5000/api/auth/register", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
+        try {
+          const res = await fetch(`${apiBase}/auth/register`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name, email, password }),
+          });
+          const data = await res.json();
 
-        if (!res.ok) {
-          feedbackEl.textContent = data.message || "Registration failed.";
-          feedbackEl.classList.add("error");
-          return;
+          if (!res.ok) {
+            feedbackEl.textContent = data.message || "Could not complete registration.";
+            feedbackEl.className = "feedback error";
+            return;
+          }
+
+          const newUser = data.user || { name, email };
+          if (!newUser.email) newUser.email = email;
+          if (!newUser.name) newUser.name = name;
+
+          const users = getUsers();
+          users.push({ name: newUser.name, email: newUser.email, password });
+          saveUsers(users);
+          setCurrentUser(newUser);
+
+          window.location.href = "dashboard.html";
+        } catch {
+          const users = getUsers();
+          const newUser = { name, email, password };
+          users.push(newUser);
+          saveUsers(users);
+          setCurrentUser(newUser);
+          window.location.href = "dashboard.html";
         }
-
-        feedbackEl.textContent = "Registration successful! Redirecting to login...";
-        feedbackEl.classList.add("success");
-        setTimeout(() => (window.location.href = "login.html"), 800);
-      } catch (err) {
-        feedbackEl.textContent = "Could not connect to backend server on port 5000.";
-        feedbackEl.classList.add("error");
-      }
+      });
     });
   </script>
 </body>

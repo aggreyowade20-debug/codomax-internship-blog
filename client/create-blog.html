@@ -3,90 +3,96 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Create Blog - BlogApp</title>
+  <title>Create Blog | GreyTech Digital Solutions</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="navbar">
-    <a href="index.html" class="brand">BlogApp</a>
-    <nav id="navLinks"></nav>
-  </header>
+  <nav id="navbar" class="navbar"></nav>
 
   <main class="container">
-    <section class="card">
+    <section class="card" style="max-width: 720px; margin: 1.5rem auto;">
       <h1>Create New Blog Post</h1>
-      <p class="subtitle">Share your thoughts with the community.</p>
+      <p class="meta">Share your thoughts with the community.</p>
 
       <form id="createBlogForm">
         <div class="form-group">
-          <label for="title">Blog Title</label>
-          <input id="title" type="text" required placeholder="Enter an engaging title" />
+          <label for="blogTitle">Blog Title</label>
+          <input
+            id="blogTitle"
+            name="title"
+            type="text"
+            placeholder="Enter an engaging title"
+            required
+          />
         </div>
 
         <div class="form-group">
-          <label for="category">Category</label>
-          <select id="category">
+          <label for="blogCategory">Category</label>
+          <select id="blogCategory" name="category">
             <option value="Technology">Technology</option>
             <option value="Web Development">Web Development</option>
             <option value="Career">Career</option>
-            <option value="General">General</option>
+            <option value="Design">Design</option>
           </select>
         </div>
 
         <div class="form-group">
-          <label for="content">Content</label>
-          <textarea id="content" rows="7" required placeholder="Write your blog content here..."></textarea>
+          <label for="blogContent">Content</label>
+          <textarea
+            id="blogContent"
+            name="content"
+            rows="6"
+            placeholder="Write your blog content here..."
+            required
+          ></textarea>
         </div>
 
-        <button class="btn" type="submit">Publish Blog</button>
-        <p id="feedback" class="feedback"></p>
+        <div id="createBlogFeedback" class="feedback"></div>
+        <button type="submit" class="btn">Publish Blog</button>
       </form>
     </section>
   </main>
 
   <script src="app.js"></script>
   <script>
-    const form = document.getElementById("createBlogForm");
-    const feedbackEl = document.getElementById("feedback");
+    const apiBase = typeof API_BASE_URL !== "undefined" ? API_BASE_URL : API_BASE;
 
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      feedbackEl.textContent = "Publishing...";
-      feedbackEl.className = "feedback";
+    document.addEventListener("DOMContentLoaded", () => {
+      const form = document.getElementById("createBlogForm");
+      const feedbackEl = document.getElementById("createBlogFeedback");
 
-      const user = typeof getCurrentUser === "function"
-        ? getCurrentUser()
-        : JSON.parse(localStorage.getItem("blogapp_current_user") || "null");
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const user = getCurrentUser();
+        const title = document.getElementById("blogTitle").value.trim();
+        const category = document.getElementById("blogCategory").value;
+        const content = document.getElementById("blogContent").value.trim();
 
-      const payload = {
-        title: document.getElementById("title").value.trim(),
-        category: document.getElementById("category").value,
-        content: document.getElementById("content").value.trim(),
-        author: user ? user.name : "Guest Writer",
-        authorEmail: user ? user.email : null,
-      };
+        const payload = {
+          title,
+          category,
+          content,
+          author: (user && (user.name || user.username)) || "Anonymous",
+          authorEmail: (user && user.email) || "",
+        };
 
-      try {
-        const res = await fetch("http://localhost:5000/api/blogs", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        });
-        const data = await res.json();
+        try {
+          const res = await fetch(`${apiBase}/blogs`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
 
-        if (!res.ok) {
-          feedbackEl.textContent = data.message || "Failed to publish blog.";
-          feedbackEl.classList.add("error");
-          return;
+          if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+          }
+
+          window.location.href = "index.html";
+        } catch {
+          feedbackEl.textContent = "Could not publish blog post. Make sure the server is running.";
+          feedbackEl.className = "feedback error";
         }
-
-        feedbackEl.textContent = "Blog published! Redirecting to home...";
-        feedbackEl.classList.add("success");
-        setTimeout(() => (window.location.href = "index.html"), 750);
-      } catch (err) {
-        feedbackEl.textContent = "Could not connect to backend server on port 5000.";
-        feedbackEl.classList.add("error");
-      }
+      });
     });
   </script>
 </body>
